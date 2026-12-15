@@ -1,0 +1,1702 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="color-scheme" content="light dark" />
+<link rel="icon" href="data:," />
+<title>فيديو من غير موسيقى — الصوت بس</title>
+<style>
+  :root{
+    --bg:#eef3f1; --surface:#ffffff; --surface2:#f4f8f6; --ink:#12211d; --muted:#5b6f6a;
+    --line:#d8e2de; --accent:#0b7a66; --accent-ink:#ffffff; --accent-soft:#e0f0eb;
+    --amber:#b97a14; --amber-soft:#fbf0da; --danger:#b3382e; --danger-soft:#fbeae8; --ok:#0b7a66;
+    --shadow:0 10px 30px rgba(10,40,34,.10); --radius:18px;
+  }
+  @media (prefers-color-scheme: dark){
+    :root{
+      --bg:#0d1513; --surface:#16201d; --surface2:#1b2824; --ink:#e9f2ef; --muted:#9db3ac;
+      --line:#2a3a35; --accent:#1fae8d; --accent-ink:#06231c; --accent-soft:#17352d;
+      --amber:#e0a83f; --amber-soft:#3a2f18; --danger:#ff8a7d; --danger-soft:#3a201d; --ok:#2fbf9f;
+      --shadow:0 10px 30px rgba(0,0,0,.35);
+    }
+  }
+  *{box-sizing:border-box}
+  html{-webkit-text-size-adjust:100%}
+  body{
+    margin:0; background:var(--bg); color:var(--ink);
+    font-family:"Segoe UI", Tahoma, "Noto Sans Arabic", system-ui, -apple-system, Arial, sans-serif;
+    line-height:1.65; padding-bottom:max(env(safe-area-inset-bottom,0px), var(--bottom-padding,0px));
+  }
+  main{max-width:580px; margin:0 auto; padding:26px 18px 40px}
+  h1{font-size:clamp(28px,7vw,38px); line-height:1.3; margin:6px 0 8px; font-weight:800; letter-spacing:-.01em}
+  h1 .hl{color:var(--accent)}
+  .sub{color:var(--muted); font-size:17px; margin:0 0 22px}
+  .card{background:var(--surface); border:1px solid var(--line); border-radius:var(--radius); box-shadow:var(--shadow); padding:20px}
+  .drop{
+    border:2px dashed var(--accent); background:var(--accent-soft); border-radius:var(--radius);
+    padding:30px 18px 24px; text-align:center; transition:background .15s, transform .15s;
+  }
+  .drop.drag{background:var(--surface2); transform:scale(1.01)}
+  .drop .icon{width:64px;height:64px;margin:0 auto 10px;color:var(--accent)}
+  .drop p{margin:4px 0 16px; color:var(--muted); font-size:15px}
+  button{font:inherit; cursor:pointer; border:0; border-radius:14px; min-height:52px; padding:12px 22px; font-weight:700}
+  button:focus-visible, a:focus-visible{outline:3px solid var(--amber); outline-offset:2px}
+  .btn-primary{background:var(--accent); color:var(--accent-ink); font-size:19px; width:100%; padding:16px 22px}
+  .btn-primary:active{transform:translateY(1px)}
+  .btn-ghost{background:transparent; color:var(--accent); border:1.5px solid var(--line); width:100%}
+  .btn-danger-ghost{background:transparent; color:var(--danger); border:1.5px solid var(--line); width:100%}
+  .steps{display:flex; gap:10px; margin:18px 0 0; padding:0; list-style:none}
+  .steps li{flex:1; background:var(--surface); border:1px solid var(--line); border-radius:14px; padding:12px 8px; text-align:center; font-size:15px; font-weight:600}
+  .steps .n{display:flex; align-items:center; justify-content:center; width:30px; height:30px; margin:0 auto 6px; border-radius:50%; background:var(--accent); color:var(--accent-ink); font-weight:800}
+  .notes{margin-top:18px; background:var(--surface); border:1px solid var(--line); border-radius:var(--radius); padding:16px 20px}
+  .notes h2{font-size:16px; margin:0 0 8px}
+  .notes ul{margin:0; padding-inline-start:20px; color:var(--muted); font-size:15px}
+  .notes li{margin:4px 0}
+  .hidden{display:none !important}
+  .file-name{font-weight:700; word-break:break-word; margin:0 0 4px}
+  .stage{color:var(--muted); margin:0 0 14px; min-height:1.65em}
+  .work-note{background:var(--amber-soft); border:1px solid var(--amber); border-radius:14px; padding:12px 14px; margin:0 0 14px; font-size:15px; text-align:start}
+  .done-note{background:var(--amber-soft); border:1px solid var(--amber); border-radius:14px; padding:12px 14px; margin:0 0 16px; font-size:15px; text-align:start}
+  .bar{height:14px; background:var(--surface2); border:1px solid var(--line); border-radius:99px; overflow:hidden}
+  .bar > div{height:100%; width:0%; background:var(--accent); border-radius:99px; transition:width .3s ease}
+  .meta{display:flex; justify-content:space-between; color:var(--muted); font-size:14px; margin:8px 2px 18px; direction:rtl}
+  .meta b{color:var(--ink)}
+  .spinner{width:46px;height:46px;margin:2px auto 14px;border-radius:50%;border:5px solid var(--accent-soft);border-top-color:var(--accent);animation:spin 0.9s linear infinite}
+  @keyframes spin{to{transform:rotate(360deg)}}
+  @media (prefers-reduced-motion: reduce){ .spinner{animation:none} .bar > div{transition:none} }
+  .done-icon{width:58px;height:58px;margin:0 auto 8px;color:var(--ok)}
+  .center{text-align:center}
+  .done-title{font-size:22px;font-weight:800;margin:0 0 6px}
+  .done-sub{color:var(--muted);margin:0 0 16px;font-size:15px}
+  video,audio{width:100%; border-radius:14px; background:#000; margin:0 0 16px}
+  audio{background:var(--surface2)}
+  .stack{display:grid; gap:10px}
+  .error-box{background:var(--danger-soft); border:1px solid var(--danger); color:var(--ink); border-radius:var(--radius); padding:18px}
+  .error-box p{margin:0 0 14px}
+  footer{margin-top:26px; text-align:center; color:var(--muted); font-size:14px}
+  footer .save-tool{margin-bottom:12px}
+  footer p{margin:6px 0}
+  .credit{font-size:12.5px; opacity:.85}
+  input[type=file]{display:none}
+</style>
+</head>
+<body>
+<main>
+  <h1>الصوت بس،<br><span class="hl">من غير موسيقى</span></h1>
+  <p class="sub">ارفع فيديو أو أغنية، وخد نفس الملف بالصوت البشري بس — بتنضيف أقوى لبقايا الموسيقى والصدى اللي بيبانوا لما تعلّي الصوت.</p>
+
+  <!-- حالة البداية -->
+  <section id="state-idle">
+    <div class="drop" id="drop-zone">
+      <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/>
+        <line x1="3" y1="3" x2="21" y2="21" stroke-width="2"/>
+      </svg>
+      <button type="button" class="btn-primary" id="pick-btn">اختار فيديو أو أغنية</button>
+      <p>MP4 أو MOV أو MP3 أو M4A أو WAV وغيرها<br>الأداة هتشتغل لوحدها أول ما تختار الملف</p>
+    </div>
+    <input type="file" id="file-input" accept="video/*,audio/*,.mp4,.mov,.mkv,.webm,.mp3,.m4a,.wav,.ogg,.opus,.flac,.aac" />
+    <ol class="steps">
+      <li><span class="n">1</span>اختار الملف</li>
+      <li><span class="n">2</span>استنى شوية</li>
+      <li><span class="n">3</span>نزّل النتيجة</li>
+    </ol>
+    <div class="notes">
+      <h2>قبل ما تبدأ</h2>
+      <ul>
+        <li>أول مرة بس، الأداة هتنزّل ملفات تشغيلها (حوالي <b>40 ميجا</b> للصوت، و<b>70 ميجا</b> للفيديو) — يفضّل تكون على واي فاي. بعد كده هتشتغل أسرع.</li>
+        <li>خلي الصفحة مفتوحة ومتقفلش الشاشة لحد ما تخلص. المعالجة ممكن تاخد وقت قريب من طول الملف نفسه على بعض التليفونات.</li>
+        <li>الملف بيتمعالج على جهازك نفسه ومبيترفعش على أي سيرفر.</li>
+        <li>لو دخلت فيديو هتاخد فيديو بنفس الصورة، ولو دخلت أغنية هتاخد ملف صوت.</li>
+        <li>نتيجة الفيديو <b>MP4 قياسي</b> (صورة H.264 وصوت AAC) جاهز للإرسال على واتساب والتليفون. الأداة بتفحص بنية الملف قبل ما يبقى متاح للتحميل، ومش هتديك صيغة واتساب يرفضها.</li>
+        <li>بعد الفصل فيه مرحلة تنضيف إضافية بتقلل بقايا الموسيقى والصدى على قد ما تقدر من غير ما تبوّظ صوت المغني، وبتشتغل لوحدها من غير أي خطوة منك.</li>
+        <li>لو تنزيل أداة الفيديو اتأخر أو فشل على جهازك، الأداة مش هتقف: هتكمل لوحدها بالطريقة البديلة وتطلع نفس الـ MP4 القياسي المتوافق مع واتساب، وهتظهر لك رسالة توضح ده. الطريقة البديلة بتاخد وقت قريب من طول الفيديو نفسه.</li>
+      </ul>
+    </div>
+  </section>
+
+  <!-- حالة الشغل -->
+  <section id="state-working" class="hidden">
+    <div class="card center">
+      <div class="spinner" aria-hidden="true"></div>
+      <p class="file-name" id="work-file-name"></p>
+      <p class="work-note hidden" id="work-note" role="status"></p>
+      <p class="stage" id="work-stage">بنجهّز…</p>
+      <div class="bar" role="progressbar" aria-label="تقدم المعالجة"><div id="work-bar"></div></div>
+      <div class="meta"><span>التقدم <b id="work-pct">0%</b></span><span>الوقت <b id="work-time">0:00</b></span></div>
+      <button type="button" class="btn-danger-ghost" id="cancel-btn">إلغاء</button>
+    </div>
+  </section>
+
+  <!-- حالة النجاح -->
+  <section id="state-done" class="hidden">
+    <div class="card center">
+      <svg class="done-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <circle cx="12" cy="12" r="10"/><path d="m8.5 12.5 2.5 2.5 4.5-5.5"/>
+      </svg>
+      <p class="done-title">خلصت! ده الملف من غير موسيقى</p>
+      <p class="done-sub" id="done-name"></p>
+      <p class="done-note hidden" id="done-note" role="status"></p>
+      <div id="done-preview"></div>
+      <div class="stack">
+        <button type="button" class="btn-primary" id="download-btn">تنزيل الملف</button>
+        <button type="button" class="btn-ghost" id="again-btn">ملف جديد</button>
+      </div>
+      <p class="done-sub" style="margin:16px 0 0">التنضيف الإضافي شال أغلب البقايا، ولو فضل أثر خفيف جدًا في أغنية الموسيقى فيها عالية قوي على الصوت أصلًا، ده طبيعي.</p>
+    </div>
+  </section>
+
+  <!-- حالة الخطأ -->
+  <section id="state-error" class="hidden">
+    <div class="error-box">
+      <p id="error-text"></p>
+      <button type="button" class="btn-primary" id="retry-btn">جرّب ملف تاني</button>
+    </div>
+  </section>
+
+  <footer>
+    <div class="save-tool">
+      <button type="button" class="btn-ghost" id="save-tool-btn">احفظ الأداة دي كملف على تليفونك</button>
+      <p>هينزّل ملف واحد صغير، افتحه من متصفح التليفون (Chrome) في أي وقت واستخدم الأداة على طول.</p>
+    </div>
+    <p class="credit">فصل الصوت بنموذج Spleeter من Deezer Research (رخصة MIT)، وبيشتغل كله على جهازك.</p>
+  </footer>
+</main>
+<script>
+'use strict';
+/* نسخة نظيفة من الصفحة لحفظ الأداة كملف واحد */
+var PRISTINE_HTML = '<!doctype html>\n' + document.documentElement.outerHTML;
+
+/* ================= ثوابت ================= */
+var ORT_BASE = 'https://cdn.jsdelivr.net/npm/onnxruntime-web@1.22.0/dist/';
+var MODEL_VOCALS = 'https://huggingface.co/csukuangfj/sherpa-onnx-spleeter-2stems-fp16/resolve/main/vocals.fp16.onnx';
+var MODEL_ACCOMP = 'https://huggingface.co/csukuangfj/sherpa-onnx-spleeter-2stems-fp16/resolve/main/accompaniment.fp16.onnx';
+var FFMPEG_CORE_BASE = 'https://cdn.jsdelivr.net/npm/@ffmpeg/core@0.12.10/dist/umd/';
+/* الحجم الحقيقي بعد فك الضغط (السيرفر بيعلن الحجم المضغوط بس، فمنعتمدش عليه في النسبة) */
+var FFMPEG_WASM_BYTES = 32232419;
+/* أقصى وقت نستنى فيه أداة الفيديو (تنزيل + فتح) قبل ما نكمل بالطريقة البديلة */
+var FFMPEG_TIMEOUT_MS = 60000;
+/* لو التنزيل وقف ومفيش بيانات وصلت للمدة دي نعتبره متعطل */
+var DOWNLOAD_STALL_MS = 25000;
+var LAME_JS = 'https://cdn.jsdelivr.net/npm/lamejs@1.2.1/lame.min.js';
+var MP4MUXER_JS = 'https://cdn.jsdelivr.net/npm/mp4-muxer@5.2.2/build/mp4-muxer.min.js';
+var SR = 44100;
+var MAX_SECONDS = 12 * 60;
+
+/* ================= واجهة ================= */
+function $(id){ return document.getElementById(id); }
+var states = { idle: $('state-idle'), working: $('state-working'), done: $('state-done'), error: $('state-error') };
+function showState(name){
+  for (var k in states) states[k].classList.toggle('hidden', k !== name);
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+var workStart = 0, workTimer = null, shownPct = 0;
+function resetProgress(){
+  shownPct = 0;
+  $('work-bar').style.width = '0%';
+  $('work-pct').textContent = '0%';
+}
+/* النسبة عمرها ما توصل 100% قبل ما النتيجة تجهز فعلًا، وعمرها ما ترجع لورا */
+function setStage(text, pct, allowFull){
+  $('work-stage').textContent = text;
+  if (typeof pct === 'number' && isFinite(pct)){
+    pct = Math.max(0, Math.min(allowFull ? 100 : 99, Math.round(pct)));
+    if (pct > shownPct) shownPct = pct;
+    $('work-bar').style.width = shownPct + '%';
+    $('work-pct').textContent = shownPct + '%';
+  }
+}
+function fmtClock(sec){
+  sec = Math.max(0, Math.floor(sec || 0));
+  return Math.floor(sec / 60) + ':' + ('0' + (sec % 60)).slice(-2);
+}
+/* مهلة لأي خطوة ممكن تعلّق من غير ما ترد، عشان الأداة متقفش للأبد */
+function withTimeout(promise, ms, errName){
+  if (!ms) return promise;
+  return new Promise(function(resolve, reject){
+    var done = false;
+    var timer = setTimeout(function(){
+      if (!done){ done = true; reject(new Error(errName || 'timeout')); }
+    }, ms);
+    Promise.resolve(promise).then(function(v){
+      if (!done){ done = true; clearTimeout(timer); resolve(v); }
+    }, function(e){
+      if (!done){ done = true; clearTimeout(timer); reject(e); }
+    });
+  });
+}
+function startTimer(){
+  workStart = Date.now();
+  clearInterval(workTimer);
+  workTimer = setInterval(function(){
+    var s = Math.floor((Date.now() - workStart) / 1000);
+    $('work-time').textContent = Math.floor(s / 60) + ':' + ('0' + (s % 60)).slice(-2);
+  }, 500);
+}
+function stopTimer(){ clearInterval(workTimer); workTimer = null; }
+function fmtMB(bytes){ return (bytes / 1048576).toFixed(bytes > 10485760 ? 0 : 1); }
+function yieldUI(){ return new Promise(function(r){ setTimeout(r, 0); }); }
+
+var currentRun = null; /* {cancelled:boolean} */
+var resultBlob = null, resultName = '', resultURL = null;
+var wakeLock = null;
+function keepAwake(on){
+  try{
+    if (on && navigator.wakeLock) navigator.wakeLock.request('screen').then(function(w){ wakeLock = w; }).catch(function(){});
+    else if (!on && wakeLock){ wakeLock.release().catch(function(){}); wakeLock = null; }
+  }catch(e){}
+}
+document.addEventListener('visibilitychange', function(){
+  if (document.visibilityState === 'visible' && currentRun) keepAwake(true);
+});
+
+/* ================= تحميل مكتبات وملفات مع كاش ================= */
+var scriptCache = {};
+function loadScript(src){
+  if (scriptCache[src]) return scriptCache[src];
+  scriptCache[src] = withTimeout(new Promise(function(resolve, reject){
+    var s = document.createElement('script');
+    s.src = src; s.async = true;
+    s.onload = resolve;
+    s.onerror = function(){ reject(new Error('script-load')); };
+    document.head.appendChild(s);
+  }), 30000, 'script-load-timeout').catch(function(e){
+    delete scriptCache[src];
+    throw e;
+  });
+  return scriptCache[src];
+}
+
+/* تخزين ملفات التشغيل الكبيرة عشان متتنزّلش كل مرة */
+function idbOpen(){
+  return new Promise(function(resolve, reject){
+    if (!window.indexedDB) return reject(new Error('no-idb'));
+    var req = indexedDB.open('no-music-tool', 1);
+    req.onupgradeneeded = function(){ req.result.createObjectStore('files'); };
+    req.onsuccess = function(){ resolve(req.result); };
+    req.onerror = function(){ reject(req.error); };
+  });
+}
+function idbGet(key){
+  return idbOpen().then(function(db){
+    return new Promise(function(resolve){
+      var tx = db.transaction('files', 'readonly').objectStore('files').get(key);
+      tx.onsuccess = function(){ resolve(tx.result || null); };
+      tx.onerror = function(){ resolve(null); };
+    });
+  }).catch(function(){ return null; });
+}
+function idbPut(key, buf){
+  return idbOpen().then(function(db){
+    return new Promise(function(resolve){
+      var tx = db.transaction('files', 'readwrite').objectStore('files').put(buf, key);
+      tx.onsuccess = function(){ resolve(true); };
+      tx.onerror = function(){ resolve(false); };
+    });
+  }).catch(function(){ return false; });
+}
+
+function fetchCached(url, onProgress, opts){
+  opts = opts || {};
+  var cacheName = 'no-music-tool-v1';
+  /* قراءة الكاش لو علّقت (بيحصل على بعض التليفونات لما الملف مفتوح من مدير الملفات)
+     منستناهاش: نعتبرها مش موجودة وننزّل على طول */
+  function quick(promise){
+    return withTimeout(Promise.resolve(promise).catch(function(){ return null; }), 3000, 'cache-timeout')
+      .catch(function(){ return null; });
+  }
+  function fromCache(){
+    if (!window.caches) return Promise.resolve(null);
+    return quick(caches.open(cacheName).then(function(c){ return c.match(url); })
+      .then(function(r){ return r ? r.arrayBuffer() : null; }));
+  }
+  /* الحفظ في الكاش بيحصل في الخلفية ومبيوقفش الشغل ولا بيعلّقه */
+  function storeInBackground(buf){
+    try{
+      idbPut(url, buf.slice(0)).then(function(ok){
+        if (!ok && window.caches){
+          return caches.open(cacheName).then(function(c){
+            return c.put(url, new Response(buf.slice(0)));
+          });
+        }
+      }).catch(function(){});
+    }catch(e){}
+  }
+  function download(){
+    var controller = null;
+    try{ controller = new AbortController(); }catch(e){}
+    var stalled = false, stallTimer = null;
+    function armStallTimer(){
+      clearTimeout(stallTimer);
+      stallTimer = setTimeout(function(){
+        stalled = true;
+        if (controller){ try{ controller.abort(); }catch(e){} }
+      }, DOWNLOAD_STALL_MS);
+    }
+    if (opts.signal && controller){
+      if (opts.signal.aborted){ try{ controller.abort(); }catch(e){} }
+      else if (opts.signal.addEventListener){
+        opts.signal.addEventListener('abort', function(){
+          try{ controller.abort(); }catch(e){}
+        });
+      }
+    }
+    armStallTimer();
+    var fetchOpts = controller ? { signal: controller.signal } : {};
+    return fetch(url, fetchOpts).then(function(res){
+      if (!res.ok) throw new Error('download-' + res.status);
+      /* Content-Length بيكون الحجم المضغوط، والبيانات اللي بنستلمها مفكوكة الضغط
+         وأكبر منه بكتير — لو عدّيناه منثقش فيه عشان النسبة متطلعش 100% غلط */
+      var total = parseInt(res.headers.get('Content-Length') || '0', 10);
+      function report(loaded){
+        if (onProgress) onProgress(loaded, (total > 0 && loaded <= total) ? total : 0);
+      }
+      if (!res.body || !res.body.getReader){
+        return res.arrayBuffer().then(function(buf){
+          clearTimeout(stallTimer);
+          report(buf.byteLength);
+          storeInBackground(buf);
+          return new Uint8Array(buf);
+        });
+      }
+      var reader = res.body.getReader(), chunks = [], loaded = 0;
+      function pump(){
+        return reader.read().then(function(r){
+          if (r.done){
+            clearTimeout(stallTimer);
+            var buf = new Uint8Array(loaded), off = 0;
+            chunks.forEach(function(c){ buf.set(c, off); off += c.length; });
+            chunks = [];
+            storeInBackground(buf.buffer);
+            return buf;
+          }
+          armStallTimer();
+          chunks.push(r.value); loaded += r.value.length;
+          report(loaded);
+          return pump();
+        });
+      }
+      return pump();
+    }).then(function(v){
+      clearTimeout(stallTimer);
+      return v;
+    }, function(e){
+      clearTimeout(stallTimer);
+      if (stalled) throw new Error('download-stalled');
+      if (opts.signal && opts.signal.aborted) throw new Error('cancelled');
+      if (e && e.name === 'AbortError') throw new Error('download-stalled');
+      throw e;
+    });
+  }
+  return fromCache().then(function(hit){
+    if (hit && hit.byteLength > 0){ if (onProgress) onProgress(hit.byteLength, hit.byteLength); return new Uint8Array(hit); }
+    return quick(idbGet(url)).then(function(hit2){
+      if (hit2 && hit2.byteLength > 0){ if (onProgress) onProgress(hit2.byteLength, hit2.byteLength); return new Uint8Array(hit2); }
+      return download();
+    });
+  });
+}
+function blobURL(bytes, type){ return URL.createObjectURL(new Blob([bytes], { type: type })); }
+
+/* ================= FFT و STFT ================= */
+var FFT_N = 4096, HOP = 1024, PAD = FFT_N - HOP, FBINS = 1024, BINS = 2049, TFRAMES = 512;
+var WIN = new Float32Array(FFT_N), WIN2 = new Float32Array(FFT_N);
+for (var wi = 0; wi < FFT_N; wi++){
+  WIN[wi] = 0.5 - 0.5 * Math.cos(2 * Math.PI * wi / FFT_N); /* periodic Hann */
+  WIN2[wi] = WIN[wi] * WIN[wi];
+}
+var REV = new Uint16Array(FFT_N);
+for (var ri = 0; ri < FFT_N; ri++){ var rv = 0, rx = ri; for (var rb = 0; rb < 12; rb++){ rv = (rv << 1) | (rx & 1); rx >>= 1; } REV[ri] = rv; }
+var STAGES = [];
+for (var len0 = 2; len0 <= FFT_N; len0 <<= 1){
+  var half0 = len0 >> 1, cc = new Float32Array(half0), ss = new Float32Array(half0);
+  for (var kk = 0; kk < half0; kk++){ var ang = 2 * Math.PI * kk / len0; cc[kk] = Math.cos(ang); ss[kk] = Math.sin(ang); }
+  STAGES.push({ len: len0, half: half0, c: cc, s: ss });
+}
+function fft(re, im, inverse){
+  var i, j, t;
+  for (i = 0; i < FFT_N; i++){ j = REV[i]; if (j > i){ t = re[i]; re[i] = re[j]; re[j] = t; t = im[i]; im[i] = im[j]; im[j] = t; } }
+  for (var st = 0; st < STAGES.length; st++){
+    var S = STAGES[st], len = S.len, half = S.half, c = S.c, s = S.s;
+    for (i = 0; i < FFT_N; i += len){
+      var a = i, b = i + half, xr = re[b], xi = im[b];
+      re[b] = re[a] - xr; im[b] = im[a] - xi; re[a] += xr; im[a] += xi;
+      for (var k = 1; k < half; k++){
+        a = i + k; b = a + half;
+        var wr = c[k], wim = inverse ? s[k] : -s[k];
+        xr = re[b] * wr - im[b] * wim; xi = re[b] * wim + im[b] * wr;
+        re[b] = re[a] - xr; im[b] = im[a] - xi; re[a] += xr; im[a] += xi;
+      }
+    }
+  }
+  if (inverse){ var sc = 1 / FFT_N; for (i = 0; i < FFT_N; i++){ re[i] *= sc; im[i] *= sc; } }
+}
+
+/* ================= نموذج فصل الصوت (Spleeter) ================= */
+var ortSessions = null;
+function ensureSessions(run, onStage){
+  if (ortSessions) return Promise.resolve(ortSessions);
+  onStage('بنجهّز أداة فصل الصوت…', 2);
+  return loadScript(ORT_BASE + 'ort.webgpu.min.js').then(function(){
+    ort.env.wasm.wasmPaths = ORT_BASE;
+    ort.env.wasm.numThreads = 1;
+    ort.env.wasm.proxy = false;
+    var totalBytes = 19681017 + 19681024, doneBytes = 0;
+    function prog(base){
+      return function(loaded, total){
+        var frac = Math.max(0, Math.min(1, (base + loaded) / totalBytes));
+        onStage('بننزّل ملفات التشغيل (مرة واحدة بس)… ' + fmtMB(Math.min(base + loaded, totalBytes)) + ' من حوالي ' + fmtMB(totalBytes) + ' ميجا',
+                2 + 38 * frac);
+      };
+    }
+    return fetchCached(MODEL_VOCALS, prog(0)).then(function(vBytes){
+      doneBytes = vBytes.length;
+      return fetchCached(MODEL_ACCOMP, prog(doneBytes)).then(function(aBytes){
+        return { v: vBytes, a: aBytes };
+      });
+    });
+  }).then(function(models){
+    if (run.cancelled) throw new Error('cancelled');
+    onStage('بنفتح نموذج فصل الصوت…', 42);
+    function make(bytes, providers){
+      return ort.InferenceSession.create(bytes, {
+        executionProviders: providers,
+        graphOptimizationLevel: 'all'
+      });
+    }
+    function tryProviders(providers){
+      return make(models.v, providers).then(function(vs){
+        return make(models.a, providers).then(function(as){
+          return { vocals: vs, accomp: as };
+        }, function(e){ try{ vs.release(); }catch(_){} throw e; });
+      });
+    }
+    var gpuCheck = (navigator.gpu && navigator.gpu.requestAdapter)
+      ? withTimeout(navigator.gpu.requestAdapter(), 10000, 'gpu-timeout')
+          .then(function(ad){ return !!ad; }).catch(function(){ return false; })
+      : Promise.resolve(false);
+    return gpuCheck.then(function(hasGpu){
+      if (hasGpu){
+        return withTimeout(tryProviders(['webgpu']), 90000, 'session-timeout')
+          .catch(function(){ return withTimeout(tryProviders(['wasm']), 240000, 'session-timeout'); });
+      }
+      return withTimeout(tryProviders(['wasm']), 240000, 'session-timeout');
+    });
+  }).then(function(sessions){
+    ortSessions = sessions;
+    return sessions;
+  });
+}
+
+/* تنضيف أقوى لبقايا الموسيقى: بنحدّد قناع الفصل (mask sharpening) بحيث
+   الخانات اللي الصوت غالب فيها تفضل زي ما هي تقريبًا، والخانات اللي
+   الموسيقى غالبة فيها تتكتم أكتر بكتير من القناع العادي. القوة بتزيد
+   في الترددات العالية (بقايا الصاجات) والواطية (بقايا البيز والطبلة).
+   جداول جاهزة عشان الحساب يفضل خفيف على التليفون. */
+var MASK_LUTS = [2.0, 1.75, 2.0, 2.35].map(function(p){
+  var lut = new Float32Array(1025);
+  for (var i = 0; i <= 1024; i++){
+    var m = i / 1024;
+    var mp = Math.pow(m, p), ip = Math.pow(1 - m, p);
+    lut[i] = (mp + ip) > 0 ? mp / (mp + ip) : 0;
+  }
+  return lut;
+});
+function maskLutForBin(b){
+  /* b * 44100/4096 ≈ التردد بالهرتز */
+  if (b < 19) return MASK_LUTS[0];    /* أقل من ~205Hz */
+  if (b < 650) return MASK_LUTS[1];   /* لحد ~7kHz: صوت المغني الأساسي */
+  if (b < 835) return MASK_LUTS[2];   /* لحد ~9kHz */
+  return MASK_LUTS[3];                /* فوق ~9kHz: بقايا صاجات وهسيس */
+}
+/* تخفيف الترددات الواطية جدًا اللي صوت الإنسان مش بيحتاجها وبيفضل فيها بيز */
+function lowFreqFactor(b){
+  var f = b * SR / FFT_N;
+  if (f >= 110) return 1;
+  var t = Math.max(0, Math.min(1, (f - 45) / 65));
+  return 0.1 + 0.9 * t;
+}
+
+/* فصل الصوت: بيرجع {L, R} Float32Array عند 44100 */
+function separateVocals(L, R, run, onStage){
+  return ensureSessions(run, onStage).then(function(sessions){
+    var len = L.length;
+    var numFrames = Math.ceil((PAD + len) / HOP);
+    var splits = Math.ceil(numFrames / TFRAMES);
+    var outLen = len + FFT_N;
+    var outL = new Float32Array(outLen), outR = new Float32Array(outLen);
+    var wsum = new Float32Array(outLen);
+    var src = [L, R], out = [outL, outR];
+    var specRe = [new Float32Array(TFRAMES * BINS), new Float32Array(TFRAMES * BINS)];
+    var specIm = [new Float32Array(TFRAMES * BINS), new Float32Array(TFRAMES * BINS)];
+    var mag = new Float32Array(2 * TFRAMES * FBINS);
+    var maskBuf = new Float32Array(TFRAMES * FBINS);
+    var maskSmooth = new Float32Array(TFRAMES * FBINS);
+    var fre = new Float32Array(FFT_N), fim = new Float32Array(FFT_N);
+    var splitIdx = 0;
+
+    function doSplit(){
+      if (run.cancelled) throw new Error('cancelled');
+      if (splitIdx >= splits) return Promise.resolve();
+      var f0 = splitIdx * TFRAMES;
+      var framesHere = Math.min(TFRAMES, numFrames - f0);
+      var ch, f, i, b;
+      /* STFT */
+      for (ch = 0; ch < 2; ch++){
+        var data = src[ch];
+        for (f = 0; f < TFRAMES; f++){
+          var rowOff = f * BINS, magOff = (ch * TFRAMES + f) * FBINS;
+          if (f >= framesHere){
+            specRe[ch].fill(0, rowOff, rowOff + BINS);
+            specIm[ch].fill(0, rowOff, rowOff + BINS);
+            mag.fill(0, magOff, magOff + FBINS);
+            continue;
+          }
+          var start = (f0 + f) * HOP - PAD;
+          for (i = 0; i < FFT_N; i++){
+            var idx = start + i;
+            fre[i] = (idx >= 0 && idx < len) ? data[idx] * WIN[i] : 0;
+            fim[i] = 0;
+          }
+          fft(fre, fim, false);
+          for (b = 0; b < BINS; b++){ specRe[ch][rowOff + b] = fre[b]; specIm[ch][rowOff + b] = fim[b]; }
+          for (b = 0; b < FBINS; b++){
+            var r0 = fre[b], i0 = fim[b];
+            mag[magOff + b] = Math.sqrt(r0 * r0 + i0 * i0);
+          }
+        }
+      }
+      var tensor = new ort.Tensor('float32', mag, [2, 1, TFRAMES, FBINS]);
+      return withTimeout(sessions.vocals.run({ x: tensor }), 180000, 'separation-timeout').then(function(vOut){
+        return withTimeout(sessions.accomp.run({ x: tensor }), 180000, 'separation-timeout').then(function(aOut){
+          var vEst = vOut.y.data, aEst = aOut.y.data;
+          /* قناع Spleeter الأساسي v²/(v²+a²)، وبعدين تنعيم خفيف على الزمن
+             عشان مفيش وميض، وبعدين تحديد أقوى بيكتم بقايا الموسيقى
+             ويسيب خانات الصوت زي ما هي. وفوق 11kHz صفر. */
+          for (ch = 0; ch < 2; ch++){
+            var f2, b2;
+            for (f2 = 0; f2 < framesHere; f2++){
+              var mOff = f2 * FBINS, eOff = (ch * TFRAMES + f2) * FBINS;
+              for (b2 = 0; b2 < FBINS; b2++){
+                var v = vEst[eOff + b2], a = aEst[eOff + b2];
+                maskBuf[mOff + b2] = (v * v) / (v * v + a * a + 1e-10);
+              }
+            }
+            for (f2 = 0; f2 < framesHere; f2++){
+              var prevOff = Math.max(0, f2 - 1) * FBINS;
+              var curOff = f2 * FBINS;
+              var nextOff = Math.min(framesHere - 1, f2 + 1) * FBINS;
+              for (b2 = 0; b2 < FBINS; b2++){
+                maskSmooth[curOff + b2] =
+                  0.25 * maskBuf[prevOff + b2] + 0.5 * maskBuf[curOff + b2] + 0.25 * maskBuf[nextOff + b2];
+              }
+            }
+            for (f = 0; f < framesHere; f++){
+              var rowOff = f * BINS, sOff = f * FBINS;
+              for (b = 0; b < FBINS; b++){
+                var lut = maskLutForBin(b);
+                var m = lut[Math.round(maskSmooth[sOff + b] * 1024)] * lowFreqFactor(b);
+                specRe[ch][rowOff + b] *= m;
+                specIm[ch][rowOff + b] *= m;
+              }
+              for (b = FBINS; b < BINS; b++){ specRe[ch][rowOff + b] = 0; specIm[ch][rowOff + b] = 0; }
+            }
+          }
+          /* iSTFT + overlap-add */
+          for (ch = 0; ch < 2; ch++){
+            for (f = 0; f < framesHere; f++){
+              var rowOff2 = f * BINS;
+              for (b = 0; b < BINS; b++){ fre[b] = specRe[ch][rowOff2 + b]; fim[b] = specIm[ch][rowOff2 + b]; }
+              for (b = BINS; b < FFT_N; b++){ var mb = FFT_N - b; fre[b] = specRe[ch][rowOff2 + mb]; fim[b] = -specIm[ch][rowOff2 + mb]; }
+              fft(fre, fim, true);
+              var at = (f0 + f) * HOP;
+              var oc = out[ch];
+              for (i = 0; i < FFT_N; i++){
+                var p = at + i;
+                if (p < outLen){ oc[p] += fre[i] * WIN[i]; if (ch === 0) wsum[p] += WIN2[i]; }
+              }
+            }
+          }
+          splitIdx++;
+          onStage('بنشيل الموسيقى ونسيب الصوت بس…', 45 + 35 * (splitIdx / splits));
+          return yieldUI().then(doSplit);
+        });
+      });
+    }
+
+    return doSplit().then(function(){
+      var finalL = new Float32Array(len), finalR = new Float32Array(len);
+      var peak = 0, i;
+      for (i = 0; i < len; i++){
+        var w = wsum[PAD + i];
+        var lv = w > 1e-8 ? outL[PAD + i] / w : 0;
+        var rv = w > 1e-8 ? outR[PAD + i] / w : 0;
+        finalL[i] = lv; finalR[i] = rv;
+        var ap = Math.max(Math.abs(lv), Math.abs(rv));
+        if (ap > peak) peak = ap;
+      }
+      /* ضبط مستوى الصوت بيحصل بعد مرحلة التنضيف، مش هنا،
+         عشان منعلّيش بقايا الموسيقى مع الصوت */
+      return { L: finalL, R: finalR, peak: peak };
+    }).catch(function(e){
+      if (e && e.message === 'separation-timeout') ortSessions = null;
+      throw e;
+    });
+  });
+}
+
+/* ================= تنضيف بقايا الموسيقى والصدى ================= */
+/* بعد الفصل بيتبقى أثر خفيف من الموسيقى وصدى الغنا، وبيبان أكتر
+   في السكتات بين الجمل ولما الصوت يتعلى. المرحلة دي بتقلله بتلات حاجات
+   من غير ما تلمس صوت المغني نفسه:
+   1) تقليل مكوّن الستيريو الجانبي، لأن المغني غالبًا في النص والصدى
+      وبقايا الموسيقى منتشرين على الجناب.
+   2) بوّابة ذكية (downward expander) بتوطّي السكتات والنهايات الواطية
+      اللي البقايا بتسمع فيها، وبتفتح بسرعة قبل بداية الكلام عشان
+      أول كل كلمة ميتقصش.
+   3) ضبط مستوى الصوت في الآخر بسقف معتدل، عشان منعلّيش البقايا معاه. */
+function cleanVocals(vocals, run, onStage){
+  var L = vocals.L, R = vocals.R, len = L.length;
+  onStage('بننضّف بقايا الموسيقى والصدى…', 81);
+  return yieldUI().then(function(){
+    if (run.cancelled) throw new Error('cancelled');
+    var i, f;
+    /* 1) تقليل الصدى وبقايا الستيريو */
+    var SIDE_KEEP = 0.55;
+    for (i = 0; i < len; i++){
+      var mid = (L[i] + R[i]) * 0.5;
+      var side = (L[i] - R[i]) * 0.5 * SIDE_KEEP;
+      L[i] = mid + side;
+      R[i] = mid - side;
+    }
+    /* 2) قياس مستوى الصوت على فترات قصيرة */
+    var HOPF = 512;
+    var frames = Math.max(1, Math.ceil(len / HOPF));
+    var levels = new Float32Array(frames);
+    for (f = 0; f < frames; f++){
+      var start = f * HOPF, end = Math.min(len, start + HOPF), sum = 0;
+      for (i = start; i < end; i++){
+        var m = (L[i] + R[i]) * 0.5;
+        sum += m * m;
+      }
+      var rms = Math.sqrt(sum / Math.max(1, end - start));
+      levels[f] = 20 * Math.log10(rms + 1e-9);
+    }
+    var sorted = Array.prototype.slice.call(levels).sort(function(a, b){ return a - b; });
+    function pct(p){ return sorted[Math.min(sorted.length - 1, Math.floor(p * sorted.length))]; }
+    var floorDb = pct(0.15), topDb = pct(0.92);
+    var gains = new Float32Array(frames);
+    if (topDb > -55 && topDb - floorDb > 8){
+      /* العتبة فوق مستوى البقايا في السكتات وتحت مستوى الغنا */
+      var thr = floorDb + Math.max(5, Math.min(14, 0.38 * (topDb - floorDb)));
+      var MIN_GAIN_DB = -18, SLOPE = 1.4;
+      for (f = 0; f < frames; f++){
+        var gdb = levels[f] >= thr ? 0 : Math.max(MIN_GAIN_DB, (levels[f] - thr) * SLOPE);
+        gains[f] = Math.pow(10, gdb / 20);
+      }
+      /* تنعيم: فتح سريع قبل الكلام، وقفل هادي عشان مفيش تقطيع مفاجئ */
+      var hopSec = HOPF / SR;
+      var openAlpha = 1 - Math.exp(-hopSec / 0.008);
+      var closeAlpha = 1 - Math.exp(-hopSec / 0.14);
+      var g = gains[0];
+      for (f = 0; f < frames; f++){
+        var alpha = gains[f] > g ? openAlpha : closeAlpha;
+        g += alpha * (gains[f] - g);
+        gains[f] = g;
+      }
+    } else {
+      gains.fill(1);
+    }
+    onStage('بننضّف بقايا الموسيقى والصدى…', 84);
+    return yieldUI().then(function(){
+      if (run.cancelled) throw new Error('cancelled');
+      /* تطبيق البوّابة مع تقديمها ~35ms عشان بداية الكلمات متتاكلش،
+         وتدرّج ناعم بين الفترات عشان مفيش طقطقة */
+      var LOOKAHEAD = 3;
+      function gainAt(frame){
+        return gains[Math.min(frames - 1, Math.max(0, frame + LOOKAHEAD))];
+      }
+      var peak = 0;
+      for (f = 0; f < frames; f++){
+        var g0 = gainAt(f), g1 = gainAt(f + 1);
+        var s0 = f * HOPF, s1 = Math.min(len, s0 + HOPF);
+        for (i = s0; i < s1; i++){
+          var t = (i - s0) / HOPF;
+          var gg = g0 + (g1 - g0) * t;
+          L[i] *= gg; R[i] *= gg;
+          var ap = Math.max(Math.abs(L[i]), Math.abs(R[i]));
+          if (ap > peak) peak = ap;
+        }
+      }
+      /* 3) ضبط مستوى الصوت بسقف معتدل */
+      if (peak > 0.001){
+        var gain = Math.min(0.96 / peak, 1.9);
+        if (gain > 1.02 || gain < 0.98){
+          for (i = 0; i < len; i++){ L[i] *= gain; R[i] *= gain; }
+        }
+      }
+      onStage('خلص التنضيف، بنجهّز النتيجة…', 87);
+      return { L: L, R: R };
+    });
+  });
+}
+
+/* ================= قراءة الصوت من الملف ================= */
+var audioCtx = null;
+function getAudioCtx(){
+  if (!audioCtx){
+    var AC = window.AudioContext || window.webkitAudioContext;
+    try{ audioCtx = new AC({ sampleRate: SR }); }catch(e){ audioCtx = new AC(); }
+  }
+  return audioCtx;
+}
+function bufferToStereo(buf){
+  var nCh = buf.numberOfChannels, len = buf.length;
+  var L, R, i;
+  if (nCh === 1){ L = buf.getChannelData(0); R = L; }
+  else if (nCh === 2){ L = buf.getChannelData(0); R = buf.getChannelData(1); }
+  else{
+    var c0 = buf.getChannelData(0), c1 = buf.getChannelData(1), c2 = buf.getChannelData(2);
+    L = new Float32Array(len); R = new Float32Array(len);
+    for (i = 0; i < len; i++){ L[i] = c0[i] + 0.7 * c2[i]; R[i] = c1[i] + 0.7 * c2[i]; }
+  }
+  if (buf.sampleRate === SR) return Promise.resolve({ L: L, R: R, duration: buf.duration });
+  /* إعادة معاينة لـ 44100 */
+  var outLen = Math.ceil(buf.duration * SR);
+  var off = new OfflineAudioContext(2, outLen, SR);
+  var srcBuf = off.createBuffer(2, len, buf.sampleRate);
+  srcBuf.copyToChannel(L === R ? L : L, 0);
+  srcBuf.copyToChannel(R, 1);
+  var srcNode = off.createBufferSource();
+  srcNode.buffer = srcBuf; srcNode.connect(off.destination); srcNode.start();
+  return off.startRendering().then(function(rendered){
+    return { L: rendered.getChannelData(0), R: rendered.getChannelData(1), duration: buf.duration };
+  });
+}
+function decodeWithWebAudio(arrayBuffer){
+  var ctx = getAudioCtx();
+  return ctx.decodeAudioData(arrayBuffer.slice(0)).then(bufferToStereo);
+}
+
+/* ================= ffmpeg (للفيديو) ================= */
+/* بنشغّل نواة ffmpeg في Worker عادي من عندنا بدل مكتبة الربط الجاهزة،
+   لأن طريقتها كانت بتعلّق على التليفون (خصوصًا لما الصفحة مفتوحة من مدير الملفات)
+   ومبترجعش لا بنجاح ولا بخطأ. وهنا كل خطوة ليها مهلة، وبعدها بنكمل بالطريقة البديلة. */
+var FFMPEG_WORKER_CODE = [
+  'self.onmessage = function(e){',
+  '  var m = e.data;',
+  '  function ok(data, transfer){ self.postMessage({ id: m.id, ok: true, data: data }, transfer || []); }',
+  '  function fail(err){ self.postMessage({ id: m.id, ok: false, error: String((err && err.message) || err) }); }',
+  '  try{',
+  '    if (m.type === "load"){',
+  '      importScripts(m.coreURL);',
+  '      var cfg = btoa(JSON.stringify({ wasmURL: m.wasmURL, workerURL: m.coreURL }));',
+  '      self.createFFmpegCore({ mainScriptUrlOrBlob: m.coreURL + "#" + cfg }).then(function(core){',
+  '        self.__core = core;',
+  '        self.__logs = [];',
+  '        if (core.setLogger) core.setLogger(function(l){',
+  '          if (self.__logs.length < 400) self.__logs.push((l && l.message) || "");',
+  '        });',
+  '        if (core.setProgress) core.setProgress(function(p){',
+  '          self.postMessage({ type: "progress", progress: p && p.progress });',
+  '        });',
+  '        ok(true);',
+  '      }, fail);',
+  '    } else if (m.type === "write"){',
+  '      self.__core.FS.writeFile(m.name, m.data); ok(true);',
+  '    } else if (m.type === "exec"){',
+  '      var c = self.__core;',
+  '      c.exec.apply(null, m.args);',
+  '      var ret = c.ret; c.reset(); ok(ret);',
+  '    } else if (m.type === "probe"){',
+  '      var pc = self.__core;',
+  '      self.__logs = [];',
+  '      pc.exec("-hide_banner", "-i", m.name);',
+  '      pc.reset();',
+  '      ok(self.__logs.join("\\n"));',
+  '    } else if (m.type === "read"){',
+  '      var d = self.__core.FS.readFile(m.name);',
+  '      var buf = d.buffer.slice(d.byteOffset, d.byteOffset + d.byteLength);',
+  '      ok(buf, [buf]);',
+  '    } else if (m.type === "unlink"){',
+  '      try{ self.__core.FS.unlink(m.name); }catch(_){}',
+  '      ok(true);',
+  '    } else { fail(new Error("unknown-message")); }',
+  '  }catch(err){ fail(err); }',
+  '};'
+].join('\n');
+
+function MiniFFmpeg(){
+  var code = new TextEncoder().encode(FFMPEG_WORKER_CODE);
+  this.worker = new Worker(blobURL(code, 'text/javascript'));
+  this.seq = 0;
+  this.pending = {};
+  this.onprogress = null;
+  var self = this;
+  this.worker.onmessage = function(e){
+    var m = e.data || {};
+    if (m.type === 'progress'){
+      if (self.onprogress) self.onprogress(m);
+      return;
+    }
+    var p = self.pending[m.id];
+    if (!p) return;
+    delete self.pending[m.id];
+    if (m.ok) p.resolve(m.data);
+    else p.reject(new Error(m.error || 'ffmpeg-worker'));
+  };
+  this.worker.onerror = function(){ self.failAll(new Error('ffmpeg-worker-error')); };
+  this.worker.onmessageerror = function(){ self.failAll(new Error('ffmpeg-worker-error')); };
+}
+MiniFFmpeg.prototype.failAll = function(err){
+  var pending = this.pending;
+  this.pending = {};
+  for (var id in pending) pending[id].reject(err);
+};
+MiniFFmpeg.prototype.call = function(msg, transfer, timeoutMs){
+  var self = this;
+  var id = ++this.seq;
+  msg.id = id;
+  var promise = new Promise(function(resolve, reject){
+    self.pending[id] = { resolve: resolve, reject: reject };
+    try{ self.worker.postMessage(msg, transfer || []); }
+    catch(e){ delete self.pending[id]; reject(e); }
+  });
+  return withTimeout(promise, timeoutMs || 0, 'ffmpeg-timeout').catch(function(e){
+    delete self.pending[id];
+    throw e;
+  });
+};
+MiniFFmpeg.prototype.load = function(coreURL, wasmURL, timeoutMs){
+  return this.call({ type: 'load', coreURL: coreURL, wasmURL: wasmURL }, null, timeoutMs);
+};
+MiniFFmpeg.prototype.writeFile = function(name, data){
+  if (data.byteOffset !== 0 || data.byteLength !== data.buffer.byteLength) data = new Uint8Array(data);
+  return this.call({ type: 'write', name: name, data: data }, [data.buffer], 60000);
+};
+MiniFFmpeg.prototype.exec = function(args, timeoutMs){
+  return this.call({ type: 'exec', args: args }, null, timeoutMs || 180000);
+};
+MiniFFmpeg.prototype.probe = function(name){
+  return this.call({ type: 'probe', name: name }, null, 60000);
+};
+MiniFFmpeg.prototype.readFile = function(name){
+  return this.call({ type: 'read', name: name }, null, 60000).then(function(buf){
+    return new Uint8Array(buf);
+  });
+};
+MiniFFmpeg.prototype.unlink = function(name){
+  return this.call({ type: 'unlink', name: name }, null, 10000).catch(function(){});
+};
+MiniFFmpeg.prototype.terminate = function(){
+  try{ this.worker.terminate(); }catch(e){}
+  this.failAll(new Error('ffmpeg-terminated'));
+};
+
+var ffmpegInst = null, ffmpegLoading = null, ffmpegUnavailable = false;
+function ensureFFmpeg(run, onStage, fromPct, toPct){
+  if (ffmpegInst) return Promise.resolve(ffmpegInst);
+  if (ffmpegUnavailable) return Promise.reject(new Error('ffmpeg-unavailable'));
+  if (ffmpegLoading) return ffmpegLoading;
+  fromPct = (typeof fromPct === 'number') ? fromPct : 3;
+  toPct = (typeof toPct === 'number') ? toPct : 33;
+  onStage('بنجهّز أداة الفيديو…', fromPct);
+  var aborter = null;
+  try{ aborter = new AbortController(); }catch(e){}
+  if (run) run.ffmpegAbort = aborter;
+  var ff = null;
+  var startedAt = Date.now();
+  var attempt = Promise.all([
+    fetchCached(FFMPEG_CORE_BASE + 'ffmpeg-core.js', null, { signal: aborter && aborter.signal }),
+    fetchCached(FFMPEG_CORE_BASE + 'ffmpeg-core.wasm', function(loaded){
+      var frac = Math.max(0, Math.min(1, loaded / FFMPEG_WASM_BYTES));
+      onStage('بننزّل أداة الفيديو (مرة واحدة بس)… ' + fmtMB(Math.min(loaded, FFMPEG_WASM_BYTES)) +
+              ' من حوالي ' + fmtMB(FFMPEG_WASM_BYTES) + ' ميجا. لو اتأخرت هنكمل بالطريقة البديلة لوحدنا.',
+              fromPct + (toPct - fromPct) * frac);
+    }, { signal: aborter && aborter.signal })
+  ]).then(function(parts){
+    if (run && run.cancelled) throw new Error('cancelled');
+    onStage('خلص تنزيل أداة الفيديو، بنفتحها دلوقتي…', toPct);
+    ff = new MiniFFmpeg();
+    var remaining = Math.max(5000, FFMPEG_TIMEOUT_MS - (Date.now() - startedAt));
+    return ff.load(blobURL(parts[0], 'text/javascript'), blobURL(parts[1], 'application/wasm'), remaining);
+  }).then(function(){
+    ffmpegInst = ff;
+    return ff;
+  });
+  ffmpegLoading = withTimeout(attempt, FFMPEG_TIMEOUT_MS, 'ffmpeg-timeout').catch(function(e){
+    ffmpegLoading = null;
+    if (aborter){ try{ aborter.abort(); }catch(_){} }
+    if (ff && ffmpegInst !== ff){ try{ ff.terminate(); }catch(_){} }
+    if (!(run && run.cancelled) && (!e || e.message !== 'cancelled')) ffmpegUnavailable = true;
+    throw e;
+  });
+  return ffmpegLoading;
+}
+function extOf(name){
+  var m = /\.([a-z0-9]{2,5})$/i.exec(name || '');
+  return m ? m[1].toLowerCase() : '';
+}
+function ffmpegExtractAudio(file, run, onStage){
+  return ensureFFmpeg(run, onStage, 2, 30).then(function(ff){
+    onStage('بنقرأ صوت الملف…', 32);
+    var inName = 'in.' + (extOf(file.name) || 'mp4');
+    return file.arrayBuffer().then(function(buf){
+      return ff.writeFile(inName, new Uint8Array(buf));
+    }).then(function(){
+      return ff.exec(['-y', '-i', inName, '-vn', '-ac', '2', '-ar', String(SR), '-c:a', 'pcm_s16le', 'audio.wav'], 240000);
+    }).then(function(code){
+      if (code !== 0) throw new Error('ffmpeg-extract');
+      return ff.readFile('audio.wav');
+    }).then(function(data){
+      ff.unlink(inName); ff.unlink('audio.wav');
+      return decodeWithWebAudio(data.buffer);
+    });
+  });
+}
+function decodeAudio(file, run, onStage){
+  onStage('بنقرأ الملف…', 1);
+  return file.arrayBuffer().then(function(buf){
+    return withTimeout(decodeWithWebAudio(buf), 90000, 'decode-timeout').catch(function(e){
+      if (run && run.cancelled) throw new Error('cancelled');
+      return ffmpegExtractAudio(file, run, onStage);
+    });
+  });
+}
+
+/* ================= ترميز الصوت الناتج ================= */
+function encodeWAV(L, R){
+  var len = L.length, buf = new ArrayBuffer(44 + len * 4), v = new DataView(buf);
+  function wstr(off, s){ for (var i = 0; i < s.length; i++) v.setUint8(off + i, s.charCodeAt(i)); }
+  wstr(0, 'RIFF'); v.setUint32(4, 36 + len * 4, true); wstr(8, 'WAVEfmt ');
+  v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 2, true);
+  v.setUint32(24, SR, true); v.setUint32(28, SR * 4, true); v.setUint16(32, 4, true); v.setUint16(34, 16, true);
+  wstr(36, 'data'); v.setUint32(40, len * 4, true);
+  var off = 44;
+  for (var i = 0; i < len; i++){
+    var l = Math.max(-1, Math.min(1, L[i])), r = Math.max(-1, Math.min(1, R[i]));
+    v.setInt16(off, l < 0 ? l * 32768 : l * 32767, true);
+    v.setInt16(off + 2, r < 0 ? r * 32768 : r * 32767, true);
+    off += 4;
+  }
+  return new Blob([buf], { type: 'audio/wav' });
+}
+function encodeM4A(L, R, run, onStage){
+  if (!window.AudioEncoder || !window.AudioData) return Promise.reject(new Error('no-webcodecs'));
+  var config = { codec: 'mp4a.40.2', sampleRate: SR, numberOfChannels: 2, bitrate: 192000 };
+  return AudioEncoder.isConfigSupported(config).then(function(sup){
+    if (!sup.supported) throw new Error('aac-unsupported');
+    return loadScript(MP4MUXER_JS);
+  }).then(function(){
+    return new Promise(function(resolve, reject){
+      var muxer = new Mp4Muxer.Muxer({
+        target: new Mp4Muxer.ArrayBufferTarget(),
+        audio: { codec: 'aac', sampleRate: SR, numberOfChannels: 2 },
+        fastStart: 'in-memory'
+      });
+      var encoder = new AudioEncoder({
+        output: function(chunk, meta){ muxer.addAudioChunk(chunk, meta); },
+        error: reject
+      });
+      encoder.configure(config);
+      var chunkFrames = 4096, pos = 0, len = L.length;
+      function feed(){
+        if (run.cancelled){ try{ encoder.close(); }catch(e){} return reject(new Error('cancelled')); }
+        var end = Math.min(len, pos + chunkFrames * 16);
+        while (pos < end){
+          var n = Math.min(chunkFrames, len - pos);
+          var data = new Float32Array(n * 2);
+          data.set(L.subarray(pos, pos + n), 0);
+          data.set(R.subarray(pos, pos + n), n);
+          var ad = new AudioData({
+            format: 'f32-planar', sampleRate: SR, numberOfFrames: n, numberOfChannels: 2,
+            timestamp: Math.round(pos / SR * 1e6), data: data
+          });
+          encoder.encode(ad); ad.close();
+          pos += n;
+        }
+        onStage('بنجهّز ملف الصوت النهائي…', 88 + 10 * (pos / len));
+        if (pos < len) return yieldUI().then(feed);
+        return encoder.flush().then(function(){
+          encoder.close(); muxer.finalize();
+          resolve({ blob: new Blob([muxer.target.buffer], { type: 'audio/mp4' }), ext: 'm4a' });
+        }).catch(reject);
+      }
+      feed();
+    });
+  });
+}
+function encodeMP3(L, R, run, onStage){
+  return loadScript(LAME_JS).then(function(){
+    return new Promise(function(resolve, reject){
+      var enc = new lamejs.Mp3Encoder(2, SR, 192);
+      var parts = [], len = L.length, pos = 0, block = 1152 * 32;
+      var l16 = new Int16Array(block), r16 = new Int16Array(block);
+      function step(){
+        if (run.cancelled) return reject(new Error('cancelled'));
+        var end = Math.min(len, pos + block);
+        var n = end - pos, i;
+        for (i = 0; i < n; i++){
+          var l = Math.max(-1, Math.min(1, L[pos + i])), r = Math.max(-1, Math.min(1, R[pos + i]));
+          l16[i] = l < 0 ? l * 32768 : l * 32767;
+          r16[i] = r < 0 ? r * 32768 : r * 32767;
+        }
+        var d = enc.encodeBuffer(l16.subarray(0, n), r16.subarray(0, n));
+        if (d.length) parts.push(new Uint8Array(d));
+        pos = end;
+        onStage('بنجهّز ملف الصوت النهائي…', 88 + 10 * (pos / len));
+        if (pos < len) return yieldUI().then(step);
+        var tail = enc.flush();
+        if (tail.length) parts.push(new Uint8Array(tail));
+        resolve({ blob: new Blob(parts, { type: 'audio/mpeg' }), ext: 'mp3' });
+      }
+      step();
+    });
+  });
+}
+function encodeAudioOut(L, R, run, onStage){
+  onStage('بنجهّز ملف الصوت النهائي…', 88);
+  return encodeM4A(L, R, run, onStage)
+    .catch(function(e){ if (e.message === 'cancelled') throw e; return encodeMP3(L, R, run, onStage); })
+    .catch(function(e){
+      if (e.message === 'cancelled') throw e;
+      return { blob: encodeWAV(L, R), ext: 'wav' };
+    });
+}
+
+/* ================= تركيب الصوت على الفيديو ================= */
+/* واتساب بيرفض ملفات شكلها MP4 بس بنيتها مش قياسية: MP4 مجزّأ
+   (fragmented، وهو اللي بيطلع من MediaRecorder)، أو صورة بكودك
+   غير H.264 (HEVC/VP9/AV1) أو 10-bit جوه MP4. عشان كده النتيجة
+   لازم تكون MP4 قياسي: صورة H.264 بصيغة yuv420p وصوت AAC-LC،
+   وبنفحص بنية الملف فعليًا قبل ما يبقى متاح للتحميل. */
+
+/* فحص بنية MP4: بيرجع {ok:true} أو {ok:false, reason} */
+function validateStandardMP4(bytes){
+  function fail(reason){ return { ok: false, reason: reason }; }
+  if (!bytes || bytes.length < 1024) return fail('small');
+  var dv = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  function u32(off){ return dv.getUint32(off); }
+  function typeAt(off){
+    return String.fromCharCode(bytes[off], bytes[off + 1], bytes[off + 2], bytes[off + 3]);
+  }
+  function listBoxes(start, end){
+    var boxes = [], off = start;
+    while (off + 8 <= end){
+      var size = u32(off), type = typeAt(off + 4), header = 8;
+      if (size === 1){
+        if (off + 16 > end) return null;
+        size = u32(off + 8) * 4294967296 + u32(off + 12);
+        header = 16;
+      } else if (size === 0){
+        size = end - off;
+      }
+      if (size < header || off + size > end) return null;
+      boxes.push({ type: type, start: off, size: size, header: header });
+      off += size;
+    }
+    return off === end ? boxes : null;
+  }
+  function findBox(boxes, type){
+    if (!boxes) return null;
+    for (var i = 0; i < boxes.length; i++) if (boxes[i].type === type) return boxes[i];
+    return null;
+  }
+  function children(box){
+    return box ? listBoxes(box.start + box.header, box.start + box.size) : null;
+  }
+  var top = listBoxes(0, bytes.length);
+  if (!top || !top.length || top[0].type !== 'ftyp') return fail('no-ftyp');
+  var brand = typeAt(top[0].start + 8);
+  if (['isom', 'iso2', 'mp41', 'mp42', 'avc1'].indexOf(brand) < 0) return fail('brand-' + brand);
+  if (findBox(top, 'moof')) return fail('fragmented');
+  var moov = findBox(top, 'moov');
+  if (!moov) return fail('no-moov');
+  if (!findBox(top, 'mdat')) return fail('no-mdat');
+  var moovKids = children(moov);
+  if (!moovKids) return fail('bad-moov');
+  var mvhd = findBox(moovKids, 'mvhd');
+  if (!mvhd) return fail('no-mvhd');
+  var mvVersion = bytes[mvhd.start + 8];
+  var timescale = mvVersion === 1 ? u32(mvhd.start + 28) : u32(mvhd.start + 20);
+  var duration = mvVersion === 1
+    ? u32(mvhd.start + 32) * 4294967296 + u32(mvhd.start + 36)
+    : u32(mvhd.start + 24);
+  if (!timescale || !duration) return fail('no-duration');
+  var hasVideo = false, hasAudio = false;
+  for (var t = 0; t < moovKids.length; t++){
+    if (moovKids[t].type !== 'trak') continue;
+    var mdia = findBox(children(moovKids[t]), 'mdia');
+    if (!mdia) continue;
+    var mdiaKids = children(mdia);
+    var hdlr = findBox(mdiaKids, 'hdlr');
+    var minf = findBox(mdiaKids, 'minf');
+    if (!hdlr || !minf) continue;
+    var handler = typeAt(hdlr.start + 16);
+    var stbl = findBox(children(minf), 'stbl');
+    var stsd = stbl ? findBox(children(stbl), 'stsd') : null;
+    if (!stsd || stsd.size < 24) continue;
+    var entryStart = stsd.start + 16;
+    var entryType = typeAt(entryStart + 4);
+    if (handler === 'vide'){
+      if (entryType !== 'avc1') return fail('video-codec-' + entryType);
+      var entrySize = u32(entryStart);
+      var avcC = findBox(listBoxes(entryStart + 86, entryStart + entrySize), 'avcC');
+      if (!avcC) return fail('no-avcc');
+      var profile = bytes[avcC.start + 9], level = bytes[avcC.start + 11];
+      if ([66, 77, 88, 100].indexOf(profile) < 0) return fail('h264-profile-' + profile);
+      if (level > 51) return fail('h264-level-' + level);
+      hasVideo = true;
+    } else if (handler === 'soun'){
+      if (entryType !== 'mp4a') return fail('audio-codec-' + entryType);
+      hasAudio = true;
+    }
+  }
+  if (!hasVideo) return fail('no-video-track');
+  if (!hasAudio) return fail('no-audio-track');
+  return { ok: true };
+}
+
+/* قراءة مواصفات صورة الفيديو الأصلي من مخرجات ffmpeg */
+function parseVideoProbe(log){
+  var m = /Video:\s*([a-z0-9_]+)(?:\s*\(([^)]*)\))?[^,]*,\s*([a-z0-9]+)(?:\([^)]*\))?,\s*(\d+)x(\d+)([^\n]*)/.exec(log || '');
+  if (!m) return null;
+  var fpsMatch = /,\s*([\d.]+)\s*fps/.exec(m[6] || '');
+  var info = {
+    codec: m[1],
+    profile: m[2] || '',
+    pixFmt: m[3],
+    width: parseInt(m[4], 10),
+    height: parseInt(m[5], 10),
+    fps: fpsMatch ? parseFloat(fpsMatch[1]) : 0,
+    rotated: /rotation of -?\d+|rotate\s*:\s*-?\d+/.test(log || '')
+  };
+  /* النسخ المباشر آمن بس لو الصورة أصلًا H.264 قياسية يقبلها واتساب */
+  info.compatible =
+    info.codec === 'h264' &&
+    info.pixFmt === 'yuv420p' &&
+    ['', 'Baseline', 'Constrained Baseline', 'Main', 'High'].indexOf(info.profile) >= 0 &&
+    info.width % 2 === 0 && info.height % 2 === 0 &&
+    Math.max(info.width, info.height) <= 1920 &&
+    (!info.fps || info.fps <= 60) &&
+    !info.rotated;
+  return info;
+}
+function targetDims(w, h, maxEdge){
+  var scale = Math.min(1, maxEdge / Math.max(w, h));
+  return {
+    width: Math.max(2, Math.round(w * scale / 2) * 2),
+    height: Math.max(2, Math.round(h * scale / 2) * 2)
+  };
+}
+
+function makeVideoFFmpeg(file, L, R, run, onStage){
+  return ensureFFmpeg(run, onStage, 80, 90).then(function(ff){
+    var inName = 'in.' + (extOf(file.name) || 'mp4');
+    var durationSec = L.length / SR;
+    var label = 'بنركّب الصوت الجديد على نفس الفيديو…';
+    onStage(label, 90);
+    ff.onprogress = function(e){
+      if (e && typeof e.progress === 'number' && e.progress >= 0)
+        onStage(label, 90 + 9 * Math.min(1, e.progress));
+    };
+    function cleanup(){
+      ff.onprogress = null;
+      ff.unlink(inName); ff.unlink('vocals.wav');
+      ff.unlink('out.mp4'); ff.unlink('out2.mp4');
+    }
+    function attempt(copyVideo, info){
+      var outName = copyVideo ? 'out.mp4' : 'out2.mp4';
+      var args = ['-y', '-i', inName, '-i', 'vocals.wav',
+        '-map', '0:v:0', '-map', '1:a:0',
+        '-map_metadata', '-1', '-map_chapters', '-1'];
+      var timeout;
+      if (copyVideo){
+        label = 'بنركّب الصوت الجديد على نفس الفيديو…';
+        args.push('-c:v', 'copy');
+        timeout = Math.max(60000, Math.min(300000, durationSec * 1000));
+      } else {
+        label = 'بنحوّل الفيديو لصيغة MP4 قياسية متوافقة مع واتساب…';
+        var dims = info ? targetDims(info.width, info.height, 1280) : null;
+        var vf = dims
+          ? 'fps=30,scale=' + dims.width + ':' + dims.height
+          : 'fps=30,scale=w=min(1280\\,iw):h=-2';
+        var kbps = dims
+          ? Math.max(700, Math.min(4500, Math.round(dims.width * dims.height * 30 * 0.11 / 1000)))
+          : 2500;
+        args.push('-vf', vf,
+          '-c:v', 'libx264', '-preset', 'ultrafast',
+          '-profile:v', 'high', '-level', '4.1', '-pix_fmt', 'yuv420p',
+          '-crf', '22', '-maxrate', kbps + 'k', '-bufsize', (kbps * 2) + 'k',
+          '-g', '60');
+        timeout = Math.max(180000, Math.min(1200000, durationSec * 3000));
+      }
+      onStage(label, 90);
+      args.push('-c:a', 'aac', '-profile:a', 'aac_low',
+        '-ar', String(SR), '-ac', '2', '-b:a', '160k',
+        '-avoid_negative_ts', 'make_zero',
+        '-movflags', '+faststart', outName);
+      return ff.exec(args, timeout).then(function(code){
+        if (code !== 0) throw new Error(copyVideo ? 'ffmpeg-remux' : 'ffmpeg-transcode');
+        return ff.readFile(outName);
+      }).then(function(data){
+        var check = validateStandardMP4(data);
+        if (!check.ok) throw new Error('mp4-not-standard:' + check.reason);
+        return { blob: new Blob([data], { type: 'video/mp4' }), ext: 'mp4' };
+      });
+    }
+    return file.arrayBuffer().then(function(buf){
+      return ff.writeFile(inName, new Uint8Array(buf));
+    }).then(function(){
+      return encodeWAV(L, R).arrayBuffer();
+    }).then(function(wavBuf){
+      return ff.writeFile('vocals.wav', new Uint8Array(wavBuf));
+    }).then(function(){
+      return ff.probe(inName).catch(function(){ return ''; });
+    }).then(function(log){
+      if (run.cancelled) throw new Error('cancelled');
+      var info = parseVideoProbe(log);
+      if (info && info.compatible){
+        return attempt(true, info).catch(function(e){
+          if (run.cancelled || (e && e.message === 'cancelled')) throw new Error('cancelled');
+          /* النسخ طلع غير قياسي: نحوّل الصورة نفسها لـ H.264 قياسي */
+          return attempt(false, info);
+        });
+      }
+      return attempt(false, info);
+    }).then(function(res){
+      cleanup();
+      return res;
+    }, function(e){ cleanup(); throw e; });
+  });
+}
+
+/* بديل لو ffmpeg مشتغلش: ترميز H.264 + AAC مباشرة في المتصفح
+   (WebCodecs) وتجميع MP4 قياسي غير مجزّأ. مفيش MediaRecorder هنا،
+   لأن نتيجته MP4 مجزّأ واتساب بيرفضه برسالة «تنسيق غير معتاد». */
+function makeVideoWebCodecs(file, L, R, run, onStage){
+  if (!window.VideoEncoder || !window.AudioEncoder || !window.VideoFrame || !window.AudioData)
+    return Promise.reject(new Error('no-webcodecs'));
+  return loadScript(MP4MUXER_JS).then(function(){
+    return new Promise(function(resolve, reject){
+      var url = URL.createObjectURL(file);
+      var video = document.createElement('video');
+      video.muted = true; video.playsInline = true; video.preload = 'auto'; video.src = url;
+      video.style.cssText = 'position:fixed;width:2px;height:2px;opacity:0;pointer-events:none;bottom:0;inset-inline-start:0';
+      document.body.appendChild(video);
+      var settled = false, raf = 0, cancelCheck = null, safetyTimer = null, loadTimer = null;
+      var videoEncoder = null, audioEncoder = null;
+      function cleanup(){
+        cancelAnimationFrame(raf);
+        if (cancelCheck) clearInterval(cancelCheck);
+        if (safetyTimer) clearTimeout(safetyTimer);
+        if (loadTimer) clearTimeout(loadTimer);
+        try{ video.pause(); }catch(e){}
+        if (video.parentNode) video.parentNode.removeChild(video);
+        URL.revokeObjectURL(url);
+      }
+      function fail(err){
+        if (settled) return;
+        settled = true;
+        try{ if (videoEncoder) videoEncoder.close(); }catch(e){}
+        try{ if (audioEncoder) audioEncoder.close(); }catch(e){}
+        cleanup();
+        reject(err);
+      }
+      video.onerror = function(){ fail(new Error('video-load')); };
+      /* لو بيانات الفيديو مفتحتش أصلًا (كودك المتصفح مش بيفكّه) منعلّقش للأبد */
+      loadTimer = setTimeout(function(){ fail(new Error('video-load')); }, 20000);
+      video.onloadedmetadata = function(){
+        if (loadTimer) clearTimeout(loadTimer);
+        var vw = video.videoWidth, vh = video.videoHeight;
+        if (!vw || !vh) return fail(new Error('no-video-track'));
+        var dims = targetDims(vw, vh, 1280);
+        var w = dims.width, h = dims.height;
+        var duration = (video.duration && isFinite(video.duration)) ? video.duration : (L.length / SR);
+        var bitrate = Math.max(800000, Math.min(6000000, Math.round(w * h * 30 * 0.12)));
+        var audioConfig = { codec: 'mp4a.40.2', sampleRate: SR, numberOfChannels: 2, bitrate: 160000 };
+        var codecCandidates = ['avc1.640028', 'avc1.64001f', 'avc1.4d4028', 'avc1.42001f'];
+        function tryVideoConfig(i){
+          if (i >= codecCandidates.length) return Promise.reject(new Error('h264-unsupported'));
+          var cfg = {
+            codec: codecCandidates[i], width: w, height: h,
+            bitrate: bitrate, framerate: 30, avc: { format: 'avc' }
+          };
+          return VideoEncoder.isConfigSupported(cfg).then(function(sup){
+            return sup.supported ? cfg : tryVideoConfig(i + 1);
+          }, function(){ return tryVideoConfig(i + 1); });
+        }
+        Promise.all([
+          tryVideoConfig(0),
+          AudioEncoder.isConfigSupported(audioConfig).then(function(sup){
+            if (!sup.supported) throw new Error('aac-unsupported');
+            return audioConfig;
+          })
+        ]).then(function(configs){
+          if (settled) return;
+          if (run.cancelled) return fail(new Error('cancelled'));
+          var muxer = new Mp4Muxer.Muxer({
+            target: new Mp4Muxer.ArrayBufferTarget(),
+            video: { codec: 'avc', width: w, height: h, frameRate: 30 },
+            audio: { codec: 'aac', sampleRate: SR, numberOfChannels: 2 },
+            fastStart: 'in-memory',
+            firstTimestampBehavior: 'cross-track-offset'
+          });
+          videoEncoder = new VideoEncoder({
+            output: function(chunk, meta){ muxer.addVideoChunk(chunk, meta); },
+            error: function(e){ fail(e || new Error('webcodecs-video')); }
+          });
+          audioEncoder = new AudioEncoder({
+            output: function(chunk, meta){ muxer.addAudioChunk(chunk, meta); },
+            error: function(e){ fail(e || new Error('webcodecs-audio')); }
+          });
+          videoEncoder.configure(configs[0]);
+          audioEncoder.configure(configs[1]);
+
+          /* ترميز الصوت كله الأول بتوقيتاته، وبعدين الصورة أثناء التشغيل */
+          var pos = 0, len = L.length, chunkFrames = 4096;
+          function feedAudio(){
+            if (settled) return Promise.resolve();
+            if (run.cancelled) return Promise.reject(new Error('cancelled'));
+            var steps = 0;
+            while (pos < len && steps < 24){
+              if (audioEncoder.encodeQueueSize > 60)
+                return yieldUI().then(feedAudio);
+              var n = Math.min(chunkFrames, len - pos);
+              var data = new Float32Array(n * 2);
+              data.set(L.subarray(pos, pos + n), 0);
+              data.set(R.subarray(pos, pos + n), n);
+              var ad = new AudioData({
+                format: 'f32-planar', sampleRate: SR, numberOfFrames: n,
+                numberOfChannels: 2, timestamp: Math.round(pos / SR * 1e6), data: data
+              });
+              audioEncoder.encode(ad); ad.close();
+              pos += n; steps++;
+            }
+            if (pos < len) return yieldUI().then(feedAudio);
+            return Promise.resolve();
+          }
+
+          var canvas = document.createElement('canvas');
+          canvas.width = w; canvas.height = h;
+          var ctx2d = canvas.getContext('2d');
+          var framesEncoded = 0, lastT = -1, lastKeyT = -10, finishing = false;
+          function finish(){
+            if (settled || finishing) return;
+            finishing = true;
+            cancelAnimationFrame(raf);
+            if (safetyTimer) clearTimeout(safetyTimer);
+            if (cancelCheck) clearInterval(cancelCheck);
+            if (!framesEncoded) return fail(new Error('webcodecs-empty'));
+            Promise.all([videoEncoder.flush(), audioEncoder.flush()]).then(function(){
+              try{ videoEncoder.close(); }catch(e){}
+              try{ audioEncoder.close(); }catch(e){}
+              muxer.finalize();
+              var bytes = new Uint8Array(muxer.target.buffer);
+              var check = validateStandardMP4(bytes);
+              if (!check.ok) return fail(new Error('mp4-not-standard:' + check.reason));
+              settled = true;
+              cleanup();
+              resolve({ blob: new Blob([bytes], { type: 'video/mp4' }), ext: 'mp4' });
+            }).catch(function(e){ fail(e); });
+          }
+          function capture(){
+            if (settled || finishing) return;
+            var t = video.currentTime;
+            if (!video.ended && (framesEncoded === 0 || t - lastT >= 1 / 30 - 0.005)){
+              if (videoEncoder.encodeQueueSize <= 30){
+                try{
+                  ctx2d.drawImage(video, 0, 0, w, h);
+                  var frame = new VideoFrame(canvas, {
+                    timestamp: Math.round(t * 1e6), duration: 33333
+                  });
+                  var key = framesEncoded === 0 || t - lastKeyT >= 2;
+                  videoEncoder.encode(frame, { keyFrame: key });
+                  frame.close();
+                  if (key) lastKeyT = t;
+                  lastT = t;
+                  framesEncoded++;
+                }catch(e){ return fail(e); }
+              }
+            }
+            onStage('بنركّب الصوت على الفيديو بالطريقة البديلة… ' +
+                    fmtClock(t) + ' من ' + fmtClock(duration) +
+                    ' — خلي الصفحة مفتوحة ومتقفلش الشاشة.',
+                    80 + 19 * Math.min(1, duration ? t / duration : 0));
+            if (video.ended) return finish();
+            if (!run.cancelled) raf = requestAnimationFrame(capture);
+          }
+          video.onended = function(){ setTimeout(finish, 250); };
+          safetyTimer = setTimeout(function(){
+            if (!settled) finish();
+          }, duration * 1000 + 45000);
+          cancelCheck = setInterval(function(){
+            if (run.cancelled) fail(new Error('cancelled'));
+          }, 500);
+          onStage('بنركّب الصوت على الفيديو بالطريقة البديلة…', 80);
+          feedAudio().then(function(){
+            if (settled) return;
+            var ctx = getAudioCtx();
+            return withTimeout(ctx.resume(), 5000, 'audio-resume-timeout')
+              .catch(function(){}).then(function(){ return video.play(); });
+          }).then(function(){
+            if (!settled) capture();
+          }).catch(function(e){
+            fail(run.cancelled ? new Error('cancelled') : (e && e.message ? e : new Error('video-play')));
+          });
+        }).catch(function(e){ fail(e); });
+      };
+    });
+  });
+}
+
+function makeVideoOut(file, L, R, run, onStage, notify){
+  return makeVideoFFmpeg(file, L, R, run, onStage).catch(function(e){
+    if ((run && run.cancelled) || (e && e.message === 'cancelled')) throw new Error('cancelled');
+    /* أداة الفيديو اتأخرت أو فشلت: نوقفها ونكمل بالطريقة البديلة على طول */
+    if (ffmpegInst){ try{ ffmpegInst.terminate(); }catch(_){} ffmpegInst = null; }
+    ffmpegLoading = null;
+    ffmpegUnavailable = true;
+    var delayed = /timeout|stalled/.test((e && e.message) || '');
+    var reason = delayed
+      ? 'أداة الفيديو اتأخرت في التنزيل أو الفتح على جهازك'
+      : 'أداة الفيديو مش متاحة على جهازك دلوقتي';
+    if (notify) notify(reason + '، فهنكمل بالطريقة البديلة تلقائيًا وهنطلع فيديو MP4 قياسي متوافق مع واتساب برضه. ' +
+                       'الطريقة البديلة بتاخد وقت قريب من طول الفيديو نفسه، فخلي الصفحة مفتوحة ومتقفلش الشاشة لحد ما تخلص.');
+    onStage(reason + ' — بنكمل بالطريقة البديلة…', 80);
+    return makeVideoWebCodecs(file, L, R, run, onStage).then(function(res){
+      res.fallbackNote = reason + '، فالنتيجة دي اتعملت بالطريقة البديلة تلقائيًا. ' +
+                         'الفيديو MP4 قياسي (صورة H.264 وصوت AAC) جاهز للإرسال على واتساب، والصوت من غير موسيقى زي ما طلبت.';
+      return res;
+    }).catch(function(e2){
+      if ((run && run.cancelled) || (e2 && e2.message === 'cancelled')) throw new Error('cancelled');
+      /* منسلّمش ملف واتساب هيرفضه: ندي الصوت بس مع توضيح صريح */
+      return encodeAudioOut(L, R, run, onStage).then(function(res){
+        res.audioOnly = true;
+        res.fallbackNote = 'مقدرناش نطلع الفيديو بصيغة MP4 قياسية على الجهاز أو المتصفح ده المرة دي، ' +
+                           'فبدل ما نديك ملف واتساب هيرفضه، دي نسخة الصوت بس من غير موسيقى. ' +
+                           'جرّب تاني على واي فاي ومن متصفح Chrome عشان تاخد الفيديو نفسه.';
+        return res;
+      });
+    });
+  });
+}
+
+/* ================= التشغيل الرئيسي ================= */
+var VIDEO_EXTS = ['mp4','mov','mkv','webm','avi','m4v','3gp','mpg','mpeg','wmv','flv','ts'];
+function isVideoFile(file){
+  if (file.type && file.type.indexOf('video/') === 0) return true;
+  if (file.type && file.type.indexOf('audio/') === 0) return false;
+  return VIDEO_EXTS.indexOf(extOf(file.name)) >= 0;
+}
+function baseName(name){
+  return (name || 'ملف').replace(/\.[^.]+$/, '') || 'ملف';
+}
+function friendlyError(e, file){
+  var msg = (e && e.message) || '';
+  if (msg === 'cancelled') return null;
+  if (/ffmpeg-timeout|ffmpeg-unavailable|ffmpeg-worker|ffmpeg-terminated|download-stalled/.test(msg))
+    return 'أداة الفيديو اتأخرت أو مش متاحة على الجهاز ده، ومش قادر أقرأ صوت الملف من غيرها. ' +
+           'اتأكد إن النت شغال وجرّب تاني، أو جرّب نفس الملف بصيغة MP4 أو MP3.';
+  if (/separation-timeout|session-timeout/.test(msg))
+    return 'معالجة الصوت اتأخرت قوي على الجهاز ده ووقفناها بدل ما تفضل واقفة. جرّب مقطع أقصر، واقفل التطبيقات التانية وجرّب تاني.';
+  if (/no-webcodecs|webcodecs|h264-unsupported|aac-unsupported|mp4-not-standard|video-load|video-play|no-video-track/.test(msg))
+    return 'المتصفح ده مش قادر يطلع فيديو MP4 قياسي متوافق مع واتساب. افتح الأداة من متصفح Chrome وجرّب تاني.';
+  if (/download|script-load|Failed to fetch|NetworkError|load/i.test(msg) && !navigator.onLine)
+    return 'الأداة محتاجة إنترنت أول مرة عشان تنزّل ملفات تشغيلها. وصّل النت وجرّب تاني.';
+  if (/download|script-load|Failed to fetch|NetworkError/i.test(msg))
+    return 'حصلت مشكلة في تنزيل ملفات تشغيل الأداة. اتأكد من النت وجرّب تاني.';
+  if (/ffmpeg-extract|EncodingError|decode/i.test(msg))
+    return 'مش قادر أقرأ الملف ده. جرّب ملف MP4 أو MP3 أو M4A.';
+  if (/memory|allocation|out of/i.test(msg))
+    return 'الملف طويل على ذاكرة التليفون. جرّب مقطع أقصر (أقل من 10 دقايق).';
+  return 'حصلت مشكلة أثناء الشغل. جرّب تاني، ولو اتكررت جرّب ملف أقصر.';
+}
+function runFile(file){
+  if (!file) return;
+  var run = { cancelled: false };
+  currentRun = run;
+  var video = isVideoFile(file);
+  $('work-file-name').textContent = file.name;
+  $('work-note').textContent = '';
+  $('work-note').classList.add('hidden');
+  $('done-note').textContent = '';
+  $('done-note').classList.add('hidden');
+  resetProgress();
+  setStage('بنبدأ…', 0);
+  showState('working');
+  startTimer();
+  keepAwake(true);
+  /* تشغيل الصوت من لحظة اختيار الملف عشان الطريقة البديلة تلاقيه جاهز */
+  try{ getAudioCtx().resume().catch(function(){}); }catch(e){}
+  var onStage = function(text, pct){ if (!run.cancelled) setStage(text, pct); };
+  var notify = function(text){
+    if (run.cancelled) return;
+    $('work-note').textContent = text;
+    $('work-note').classList.remove('hidden');
+  };
+  decodeAudio(file, run, onStage).then(function(audio){
+    if (run.cancelled) throw new Error('cancelled');
+    if (!audio.duration || audio.L.length < SR * 0.3)
+      throw new Error('decode-empty');
+    if (audio.duration > MAX_SECONDS){
+      var err = new Error('too-long');
+      err.friendly = 'الملف أطول من 12 دقيقة، وده تقيل على التليفون. قصّه لجزء أقصر وجرّب تاني.';
+      throw err;
+    }
+    return separateVocals(audio.L, audio.R, run, onStage);
+  }).then(function(vocals){
+    if (run.cancelled) throw new Error('cancelled');
+    return cleanVocals(vocals, run, onStage);
+  }).then(function(vocals){
+    if (run.cancelled) throw new Error('cancelled');
+    if (video) return makeVideoOut(file, vocals.L, vocals.R, run, onStage, notify);
+    return encodeAudioOut(vocals.L, vocals.R, run, onStage);
+  }).then(function(result){
+    if (run.cancelled) throw new Error('cancelled');
+    setStage('خلصنا!', 100, true);
+    resultBlob = result.blob;
+    resultName = baseName(file.name) + ' (صوت بس).' + result.ext;
+    if (resultURL) URL.revokeObjectURL(resultURL);
+    resultURL = URL.createObjectURL(resultBlob);
+    $('done-name').textContent = resultName + ' — ' + fmtMB(resultBlob.size) + ' ميجا';
+    if (result.fallbackNote){
+      $('done-note').textContent = result.fallbackNote;
+      $('done-note').classList.remove('hidden');
+    }
+    var preview = $('done-preview');
+    preview.innerHTML = '';
+    var resultIsVideo = result.ext === 'mp4' || (resultBlob.type || '').indexOf('video/') === 0;
+    var player = document.createElement(resultIsVideo ? 'video' : 'audio');
+    player.controls = true;
+    player.playsInline = true;
+    player.preload = 'metadata';
+    player.src = resultURL;
+    preview.appendChild(player);
+    stopTimer(); keepAwake(false); currentRun = null;
+    showState('done');
+    window.__lastResult = { name: resultName, size: resultBlob.size, type: resultBlob.type, ext: result.ext, fallback: !!result.fallbackNote, audioOnly: !!result.audioOnly };
+  }).catch(function(e){
+    stopTimer(); keepAwake(false);
+    var wasCancelled = run.cancelled || (e && e.message === 'cancelled');
+    currentRun = null;
+    if (wasCancelled){ showState('idle'); return; }
+    $('error-text').textContent = (e && e.friendly) || friendlyError(e, file) || 'حصلت مشكلة. جرّب تاني.';
+    showState('error');
+    window.__lastError = String(e && e.message || e);
+  });
+}
+
+/* ================= ربط الواجهة ================= */
+var fileInput = $('file-input');
+$('pick-btn').addEventListener('click', function(){ fileInput.click(); });
+fileInput.addEventListener('change', function(){
+  var f = fileInput.files && fileInput.files[0];
+  fileInput.value = '';
+  if (f) runFile(f);
+});
+var dropZone = $('drop-zone');
+['dragenter', 'dragover'].forEach(function(ev){
+  dropZone.addEventListener(ev, function(e){ e.preventDefault(); dropZone.classList.add('drag'); });
+});
+['dragleave', 'drop'].forEach(function(ev){
+  dropZone.addEventListener(ev, function(e){ e.preventDefault(); dropZone.classList.remove('drag'); });
+});
+dropZone.addEventListener('drop', function(e){
+  var f = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
+  if (f) runFile(f);
+});
+$('cancel-btn').addEventListener('click', function(){
+  if (currentRun){
+    currentRun.cancelled = true;
+    if (currentRun.ffmpegAbort){ try{ currentRun.ffmpegAbort.abort(); }catch(e){} }
+  }
+  if (ffmpegInst){ try{ ffmpegInst.terminate(); }catch(e){} ffmpegInst = null; }
+  ffmpegLoading = null;
+  stopTimer(); keepAwake(false); currentRun = null;
+  showState('idle');
+});
+$('download-btn').addEventListener('click', function(){
+  if (!resultBlob) return;
+  var a = document.createElement('a');
+  a.href = resultURL || URL.createObjectURL(resultBlob);
+  a.download = resultName;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+});
+$('again-btn').addEventListener('click', function(){ showState('idle'); });
+$('retry-btn').addEventListener('click', function(){ showState('idle'); });
+$('save-tool-btn').addEventListener('click', function(){
+  var blob = new Blob([PRISTINE_HTML], { type: 'text/html;charset=utf-8' });
+  var a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = 'أداة-الصوت-من-غير-موسيقى.html';
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(function(){ URL.revokeObjectURL(a.href); }, 4000);
+});
+window.__toolReady = true;
+window.__toolTest = {
+  validateStandardMP4: validateStandardMP4,
+  parseVideoProbe: parseVideoProbe,
+  makeVideoWebCodecs: makeVideoWebCodecs,
+  makeVideoFFmpeg: makeVideoFFmpeg
+};
+
+/* اختبار ذاتي مخفي: ?test=audio أو ?test=video */
+(function(){
+  var m = /[?&]test=(audio|video)/.exec(location.search);
+  if (!m) return;
+  var seconds = 12, len = SR * seconds;
+  var L = new Float32Array(len), R = new Float32Array(len);
+  var melody = [440, 523.25, 659.25, 523.25, 587.33, 440, 392, 440];
+  for (var i = 0; i < len; i++){
+    var t = i / SR;
+    var note = melody[Math.floor(t / 1.5) % melody.length];
+    var env = Math.min(1, (t % 1.5) * 8) * Math.min(1, (1.5 - (t % 1.5)) * 4);
+    var voice = env * (0.5 * Math.sin(2 * Math.PI * note * t) + 0.22 * Math.sin(4 * Math.PI * note * t) + 0.1 * Math.sin(6 * Math.PI * note * t));
+    var chord = 0.16 * Math.sin(2 * Math.PI * 130.81 * t) + 0.13 * Math.sin(2 * Math.PI * 196 * t) + 0.11 * Math.sin(2 * Math.PI * 261.63 * t);
+    var bass = 0.2 * Math.sin(2 * Math.PI * 65.41 * t);
+    var beat = (t % 0.5) < 0.03 ? 0.25 * Math.sin(2 * Math.PI * 55 * t) * (1 - (t % 0.5) / 0.03) : 0;
+    L[i] = voice + chord + bass + beat;
+    R[i] = voice + chord * 0.8 + bass + beat;
+  }
+  var wav = encodeWAV(L, R);
+  if (m[1] === 'audio'){
+    runFile(new File([wav], 'اختبار-أغنية.wav', { type: 'audio/wav' }));
+  } else {
+    /* فيديو تجريبي: صورة متحركة + نفس الصوت، بيتسجل لحظيًا */
+    var canvas = document.createElement('canvas'); canvas.width = 320; canvas.height = 240;
+    var c2 = canvas.getContext('2d');
+    var ctx = getAudioCtx();
+    var buf = ctx.createBuffer(2, len, SR); buf.copyToChannel(L, 0); buf.copyToChannel(R, 1);
+    var srcNode = ctx.createBufferSource(); srcNode.buffer = buf;
+    var dest = ctx.createMediaStreamDestination(); srcNode.connect(dest);
+    var stream = canvas.captureStream(15);
+    dest.stream.getAudioTracks().forEach(function(tr){ stream.addTrack(tr); });
+    var mime = MediaRecorder.isTypeSupported('video/mp4') ? 'video/mp4' : 'video/webm';
+    var rec = new MediaRecorder(stream, { mimeType: mime });
+    var chunks = [], t0 = performance.now();
+    rec.ondataavailable = function(e){ if (e.data.size) chunks.push(e.data); };
+    rec.onstop = function(){
+      var ext = mime === 'video/mp4' ? 'mp4' : 'webm';
+      runFile(new File(chunks, 'اختبار-فيديو.' + ext, { type: mime }));
+    };
+    (function draw(){
+      var t = (performance.now() - t0) / 1000;
+      c2.fillStyle = '#0b7a66'; c2.fillRect(0, 0, 320, 240);
+      c2.fillStyle = '#fff'; c2.beginPath();
+      c2.arc(160 + 90 * Math.sin(t * 2), 120 + 50 * Math.cos(t * 3), 34, 0, 7); c2.fill();
+      if (t < 6) requestAnimationFrame(draw);
+    })();
+    rec.start();
+    ctx.resume().then(function(){ srcNode.start(0, 0, 6); });
+    setTimeout(function(){ try{ rec.stop(); }catch(e){} }, 6200);
+  }
+})();
+</script>
+</body>
+</html>
