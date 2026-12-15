@@ -1111,9 +1111,14 @@ function validateStandardMP4(bytes){
   var brand = typeAt(top[0].start + 8);
   if (['isom', 'iso2', 'mp41', 'mp42', 'avc1'].indexOf(brand) < 0) return fail('brand-' + brand);
   if (findBox(top, 'moof')) return fail('fragmented');
+  for (var bi = 0; bi < top.length; bi++)
+    if (['ftyp','free','mdat','moov'].indexOf(top[bi].type) < 0)
+      return fail('top-box-' + top[bi].type);
   var moov = findBox(top, 'moov');
   if (!moov) return fail('no-moov');
-  if (!findBox(top, 'mdat')) return fail('no-mdat');
+  var mdat = findBox(top, 'mdat');
+  if (!mdat) return fail('no-mdat');
+  if (moov.start > mdat.start) return fail('moov-after-mdat');
   var moovKids = children(moov);
   if (!moovKids) return fail('bad-moov');
   var mvhd = findBox(moovKids, 'mvhd');
@@ -1146,10 +1151,15 @@ function validateStandardMP4(bytes){
       if (!avcC) return fail('no-avcc');
       var profile = bytes[avcC.start + 9], level = bytes[avcC.start + 11];
       if ([66, 77, 88, 100].indexOf(profile) < 0) return fail('h264-profile-' + profile);
-      if (level > 51) return fail('h264-level-' + level);
+      if (level > 40) return fail('h264-level-' + level);
+      var vw = dv.getUint16(entryStart + 32), vh = dv.getUint16(entryStart + 34);
+      if (!vw || !vh || vw > 1280 || vh > 720) return fail('dims-' + vw + 'x' + vh);
       hasVideo = true;
     } else if (handler === 'soun'){
       if (entryType !== 'mp4a') return fail('audio-codec-' + entryType);
+      var aEntrySize = u32(entryStart);
+      var esds = findBox(listBoxes(entryStart + 36, entryStart + aEntrySize), 'esds');
+      if (!esds) return fail('no-esds');
       hasAudio = true;
     }
   }
@@ -1183,8 +1193,8 @@ function parseVideoProbe(log){
     !info.rotated;
   return info;
 }
-function targetDims(w, h, maxEdge){
-  var scale = Math.min(1, maxEdge / Math.max(w, h));
+function targetDims(w, h){
+  var scale = Math.min(1, 1280 / w, 720 / h);
   return {
     width: Math.max(2, Math.round(w * scale / 2) * 2),
     height: Math.max(2, Math.round(h * scale / 2) * 2)
@@ -1204,41 +1214,37 @@ function makeVideoFFmpeg(file, L, R, run, onStage){
     function cleanup(){
       ff.onprogress = null;
       ff.unlink(inName); ff.unlink('vocals.wav');
-      ff.unlink('out.mp4'); ff.unlink('out2.mp4');
+      ff.unlink('out.mp4');
     }
-    function attempt(copyVideo, info){
-      var outName = copyVideo ? 'out.mp4' : 'out2.mp4';
-      var args = ['-y', '-i', inName, '-i', 'vocals.wav',
+    function attempt(info){
+      /* دايمًا تحويل كامل، ممنوع نسخ الصورة: النسخ كان بيعدّي أبعاد
+         ومستوى H.264 عاليين وبيانات أصلية واتساب بيرفضها */
+      var outName = 'out.mp4';
+      var args = ['-y', '-fflags', '+bitexact', '-i', inName, '-i', 'vocals.wav',
         '-map', '0:v:0', '-map', '1:a:0',
         '-map_metadata', '-1', '-map_chapters', '-1'];
-      var timeout;
-      if (copyVideo){
-        label = 'بنركّب الصوت الجديد على نفس الفيديو…';
-        args.push('-c:v', 'copy');
-        timeout = Math.max(60000, Math.min(300000, durationSec * 1000));
-      } else {
-        label = 'بنحوّل الفيديو لصيغة MP4 قياسية متوافقة مع واتساب…';
-        var dims = info ? targetDims(info.width, info.height, 1280) : null;
-        var vf = dims
-          ? 'fps=30,scale=' + dims.width + ':' + dims.height
-          : 'fps=30,scale=w=min(1280\\,iw):h=-2';
-        var kbps = dims
-          ? Math.max(700, Math.min(4500, Math.round(dims.width * dims.height * 30 * 0.11 / 1000)))
-          : 2500;
-        args.push('-vf', vf,
-          '-c:v', 'libx264', '-preset', 'ultrafast',
-          '-profile:v', 'high', '-level', '4.1', '-pix_fmt', 'yuv420p',
-          '-crf', '22', '-maxrate', kbps + 'k', '-bufsize', (kbps * 2) + 'k',
-          '-g', '60');
-        timeout = Math.max(180000, Math.min(1200000, durationSec * 3000));
-      }
+      label = 'بنحوّل الفيديو لصيغة MP4 قياسية متوافقة مع واتساب…';
+      var dims = info ? targetDims(info.width, info.height) : null;
+      var vf = dims
+        ? 'fps=30,scale=' + dims.width + ':' + dims.height + ':flags=bicubic,setsar=1,format=yuv420p'
+        : 'fps=30,scale=w=min(1280\\,iw):h=min(720\\,ih):force_original_aspect_ratio=decrease:force_divisible_by=2,setsar=1,format=yuv420p';
+      var kbps = dims
+        ? Math.max(600, Math.min(3500, Math.round(dims.width * dims.height * 30 * 0.11 / 1000)))
+        : 2000;
+      args.push('-vf', vf, '-r', '30', '-fps_mode', 'cfr',
+        '-c:v', 'libx264', '-preset', 'veryfast',
+        '-profile:v', 'high', '-level:v', '4.0', '-pix_fmt', 'yuv420p',
+        '-crf', '23', '-maxrate', kbps + 'k', '-bufsize', (kbps * 2) + 'k',
+        '-g', '60', '-keyint_min', '60', '-sc_threshold', '0', '-bf', '0',
+        '-video_track_timescale', '30000');
+      var timeout = Math.max(180000, Math.min(1200000, durationSec * 3000));
       onStage(label, 90);
       args.push('-c:a', 'aac', '-profile:a', 'aac_low',
-        '-ar', String(SR), '-ac', '2', '-b:a', '160k',
-        '-avoid_negative_ts', 'make_zero',
-        '-movflags', '+faststart', outName);
+        '-ar', String(SR), '-ac', '2', '-b:a', '128k',
+        '-avoid_negative_ts', 'make_zero', '-shortest',
+        '-movflags', '+faststart', '-brand', 'mp42', outName);
       return ff.exec(args, timeout).then(function(code){
-        if (code !== 0) throw new Error(copyVideo ? 'ffmpeg-remux' : 'ffmpeg-transcode');
+        if (code !== 0) throw new Error('ffmpeg-transcode');
         return ff.readFile(outName);
       }).then(function(data){
         var check = validateStandardMP4(data);
@@ -1257,14 +1263,7 @@ function makeVideoFFmpeg(file, L, R, run, onStage){
     }).then(function(log){
       if (run.cancelled) throw new Error('cancelled');
       var info = parseVideoProbe(log);
-      if (info && info.compatible){
-        return attempt(true, info).catch(function(e){
-          if (run.cancelled || (e && e.message === 'cancelled')) throw new Error('cancelled');
-          /* النسخ طلع غير قياسي: نحوّل الصورة نفسها لـ H.264 قياسي */
-          return attempt(false, info);
-        });
-      }
-      return attempt(false, info);
+      return attempt(info);
     }).then(function(res){
       cleanup();
       return res;
@@ -1311,11 +1310,11 @@ function makeVideoWebCodecs(file, L, R, run, onStage){
         if (loadTimer) clearTimeout(loadTimer);
         var vw = video.videoWidth, vh = video.videoHeight;
         if (!vw || !vh) return fail(new Error('no-video-track'));
-        var dims = targetDims(vw, vh, 1280);
+        var dims = targetDims(vw, vh);
         var w = dims.width, h = dims.height;
         var duration = (video.duration && isFinite(video.duration)) ? video.duration : (L.length / SR);
-        var bitrate = Math.max(800000, Math.min(6000000, Math.round(w * h * 30 * 0.12)));
-        var audioConfig = { codec: 'mp4a.40.2', sampleRate: SR, numberOfChannels: 2, bitrate: 160000 };
+        var bitrate = Math.max(800000, Math.min(3500000, Math.round(w * h * 30 * 0.11)));
+        var audioConfig = { codec: 'mp4a.40.2', sampleRate: SR, numberOfChannels: 2, bitrate: 128000 };
         var codecCandidates = ['avc1.640028', 'avc1.64001f', 'avc1.4d4028', 'avc1.42001f'];
         function tryVideoConfig(i){
           if (i >= codecCandidates.length) return Promise.reject(new Error('h264-unsupported'));
@@ -1557,7 +1556,7 @@ function runFile(file){
     if (run.cancelled) throw new Error('cancelled');
     setStage('خلصنا!', 100, true);
     resultBlob = result.blob;
-    resultName = baseName(file.name) + ' (صوت بس).' + result.ext;
+    resultName = 'vocals-only.' + result.ext;
     if (resultURL) URL.revokeObjectURL(resultURL);
     resultURL = URL.createObjectURL(resultBlob);
     $('done-name').textContent = resultName + ' — ' + fmtMB(resultBlob.size) + ' ميجا';
