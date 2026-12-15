@@ -108,8 +108,8 @@
         <li>أول مرة بس، الأداة هتنزّل ملفات تشغيلها (حوالي <b>40 ميجا</b> للصوت، و<b>70 ميجا</b> للفيديو) — يفضّل تكون على واي فاي. بعد كده هتشتغل أسرع.</li>
         <li>خلي الصفحة مفتوحة ومتقفلش الشاشة لحد ما تخلص. المعالجة ممكن تاخد وقت قريب من طول الملف نفسه على بعض التليفونات.</li>
         <li>الملف بيتمعالج على جهازك نفسه ومبيترفعش على أي سيرفر.</li>
-        <li>لو دخلت فيديو هتاخد فيديو بنفس الصورة، ولو دخلت أغنية هتاخد ملف صوت.</li>
-        <li>نتيجة الفيديو <b>MP4 قياسي</b> (صورة H.264 وصوت AAC) جاهز للإرسال على واتساب والتليفون. الأداة بتفحص بنية الملف قبل ما يبقى متاح للتحميل، ومش هتديك صيغة واتساب يرفضها.</li>
+        <li>لو دخلت فيديو هتاخد فيديو، ولو دخلت أغنية هتاخد ملف صوت.</li>
+        <li>نتيجة الفيديو اسمها <b dir="ltr">vocals-only.mp4</b>، وبتتعمل دايمًا بتحويل كامل (مش نسخ للصورة) لصيغة <b>MP4 قياسية</b>: صورة H.264 High بحد أقصى 1280×720 و30 إطار في الثانية، وصوت AAC، ومن غير أي بيانات وصفية. الأداة بتفحص بنية الملف فحص صارم قبل التحميل، ولو الفحص فشل مش هتعرض الفيديو للتحميل أصلًا.</li>
         <li>بعد الفصل فيه مرحلة تنضيف إضافية بتقلل بقايا الموسيقى والصدى على قد ما تقدر من غير ما تبوّظ صوت المغني، وبتشتغل لوحدها من غير أي خطوة منك.</li>
         <li>لو تنزيل أداة الفيديو اتأخر أو فشل على جهازك، الأداة مش هتقف: هتكمل لوحدها بالطريقة البديلة وتطلع نفس الـ MP4 القياسي المتوافق مع واتساب، وهتظهر لك رسالة توضح ده. الطريقة البديلة بتاخد وقت قريب من طول الفيديو نفسه.</li>
       </ul>
@@ -1067,104 +1067,427 @@ function encodeAudioOut(L, R, run, onStage){
 
 /* ================= تركيب الصوت على الفيديو ================= */
 /* واتساب بيرفض ملفات شكلها MP4 بس بنيتها مش قياسية: MP4 مجزّأ
-   (fragmented، وهو اللي بيطلع من MediaRecorder)، أو صورة بكودك
-   غير H.264 (HEVC/VP9/AV1) أو 10-bit جوه MP4. عشان كده النتيجة
-   لازم تكون MP4 قياسي: صورة H.264 بصيغة yuv420p وصوت AAC-LC،
-   وبنفحص بنية الملف فعليًا قبل ما يبقى متاح للتحميل. */
+   (fragmented)، أو صورة منسوخة زي ما هي بكودك أو بروفايل أو أبعاد
+   مش مناسبة، أو moov بعد mdat، أو صناديق غريبة. عشان كده الصورة
+   ممنوع تتنسخ أبدًا: دايمًا تحويل كامل لـ H.264 High بمستوى 4.0
+   كحد أقصى، yuv420p، أبعاد لا تتجاوز 1280x720، 30 إطار ثابت في
+   الثانية، صوت AAC-LC بـ 128k، وfaststart (moov قبل mdat)، ومن
+   غير أي بيانات وصفية. وبنفحص بنية الملف فحص صارم قبل التحميل،
+   ولو الفحص فشل الفيديو مش بيبقى متاح للتحميل أصلًا. */
 
-/* فحص بنية MP4: بيرجع {ok:true} أو {ok:false, reason} */
+function listMP4Boxes(bytes, start, end){
+  var dv = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  var boxes = [], off = start;
+  while (off + 8 <= end){
+    var size = dv.getUint32(off);
+    var type = String.fromCharCode(bytes[off + 4], bytes[off + 5], bytes[off + 6], bytes[off + 7]);
+    var header = 8;
+    if (size === 1){
+      if (off + 16 > end) return null;
+      size = dv.getUint32(off + 8) * 4294967296 + dv.getUint32(off + 12);
+      header = 16;
+    } else if (size === 0){
+      size = end - off;
+    }
+    if (size < header || off + size > end) return null;
+    boxes.push({ type: type, start: off, size: size, header: header });
+    off += size;
+  }
+  return off === end ? boxes : null;
+}
+function findMP4Box(boxes, type){
+  if (!boxes) return null;
+  for (var i = 0; i < boxes.length; i++) if (boxes[i].type === type) return boxes[i];
+  return null;
+}
+function mp4Children(bytes, box){
+  return box ? listMP4Boxes(bytes, box.start + box.header, box.start + box.size) : null;
+}
+
+/* شيل حاويات البيانات الوصفية الفاضية (udta/meta) وأي free/skip
+   قبل mdat، مع تظبيط حجم moov وإزاحات العينات. النتيجة المطلوبة:
+   ftyp ثم moov ثم mdat بس. لو البنية مش كده من الأول، بنسيب
+   الملف زي ما هو والفحص اللي بعده هو اللي هيرفضه. */
+function sanitizeStandardMP4(bytes){
+  var top = listMP4Boxes(bytes, 0, bytes.length);
+  if (!top || top.length < 3 || top[0].type !== 'ftyp' ||
+      top[1].type !== 'moov' || top[top.length - 1].type !== 'mdat') return bytes;
+  var i, removals = [];
+  for (i = 2; i < top.length - 1; i++){
+    if (top[i].type !== 'free' && top[i].type !== 'skip') return bytes;
+    removals.push(top[i]);
+  }
+  var moov = top[1];
+  if (moov.header !== 8) return bytes;
+  var moovKids = mp4Children(bytes, moov);
+  if (!moovKids) return bytes;
+  for (i = 0; i < moovKids.length; i++){
+    if (moovKids[i].type === 'udta' || moovKids[i].type === 'meta') removals.push(moovKids[i]);
+  }
+  if (!removals.length) return bytes;
+  removals.sort(function(a, b){ return a.start - b.start; });
+  var removed = 0;
+  removals.forEach(function(r){ removed += r.size; });
+  var out = new Uint8Array(bytes.length - removed);
+  var srcPos = 0, dstPos = 0;
+  removals.forEach(function(r){
+    out.set(bytes.subarray(srcPos, r.start), dstPos);
+    dstPos += r.start - srcPos;
+    srcPos = r.start + r.size;
+  });
+  out.set(bytes.subarray(srcPos), dstPos);
+  var dv = new DataView(out.buffer);
+  /* حجم moov الجديد لازم يتكتب قبل إعادة قراءة الصناديق،
+     لأن الحجم القديم بيغطي على بداية mdat */
+  var moovRemoved = 0;
+  removals.forEach(function(r){
+    if (r.start >= moov.start && r.start < moov.start + moov.size) moovRemoved += r.size;
+  });
+  dv.setUint32(moov.start, moov.size - moovRemoved);
+  var newTop = listMP4Boxes(out, 0, out.length);
+  if (!newTop || newTop.length !== 3) return bytes;
+  var newMoov = newTop[1];
+  /* إزاحات العينات اتحركت لورا بمقدار اللي اتشال قبل mdat */
+  var mdatPayload = newTop[2].start + newTop[2].header;
+  var ok = true;
+  function patchOffsets(box){
+    var kids = mp4Children(out, box);
+    if (!kids){ ok = false; return; }
+    kids.forEach(function(kid){
+      if (kid.type === 'stco' || kid.type === 'co64'){
+        var count = dv.getUint32(kid.start + 12);
+        var entrySize = kid.type === 'co64' ? 8 : 4;
+        if (kid.size < 16 + count * entrySize){ ok = false; return; }
+        for (var e = 0; e < count; e++){
+          var at = kid.start + 16 + e * entrySize;
+          var val = entrySize === 8
+            ? dv.getUint32(at) * 4294967296 + dv.getUint32(at + 4)
+            : dv.getUint32(at);
+          val -= removed;
+          if (val < mdatPayload || val >= out.length){ ok = false; return; }
+          if (entrySize === 8){
+            dv.setUint32(at, Math.floor(val / 4294967296));
+            dv.setUint32(at + 4, val % 4294967296);
+          } else {
+            dv.setUint32(at, val);
+          }
+        }
+      } else if (['trak', 'mdia', 'minf', 'stbl'].indexOf(kid.type) >= 0){
+        patchOffsets(kid);
+      }
+    });
+  }
+  patchOffsets(newMoov);
+  return ok ? out : bytes;
+}
+
+/* فحص صارم لبنية MP4 قبل التحميل: بيرجع {ok:true} أو {ok:false, reason}.
+   بيرفض المجزّأ، وmoov بعد mdat، وأي صناديق غريبة في أي مستوى،
+   وبروفايل غير High، ومستوى أعلى من 4.0، وأبعاد أكبر من 1280x720،
+   وأي صوت غير AAC-LC. */
 function validateStandardMP4(bytes){
   function fail(reason){ return { ok: false, reason: reason }; }
   if (!bytes || bytes.length < 1024) return fail('small');
   var dv = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  function u16(off){ return dv.getUint16(off); }
   function u32(off){ return dv.getUint32(off); }
+  function i32(off){ return dv.getInt32(off); }
   function typeAt(off){
     return String.fromCharCode(bytes[off], bytes[off + 1], bytes[off + 2], bytes[off + 3]);
   }
-  function listBoxes(start, end){
-    var boxes = [], off = start;
-    while (off + 8 <= end){
-      var size = u32(off), type = typeAt(off + 4), header = 8;
-      if (size === 1){
-        if (off + 16 > end) return null;
-        size = u32(off + 8) * 4294967296 + u32(off + 12);
-        header = 16;
-      } else if (size === 0){
-        size = end - off;
-      }
-      if (size < header || off + size > end) return null;
-      boxes.push({ type: type, start: off, size: size, header: header });
-      off += size;
-    }
-    return off === end ? boxes : null;
+  function onlyTypes(boxes, allowed){
+    if (!boxes) return false;
+    for (var i = 0; i < boxes.length; i++)
+      if (allowed.indexOf(boxes[i].type) < 0) return false;
+    return true;
   }
-  function findBox(boxes, type){
-    if (!boxes) return null;
-    for (var i = 0; i < boxes.length; i++) if (boxes[i].type === type) return boxes[i];
-    return null;
+  function countType(boxes, type){
+    var n = 0;
+    for (var i = 0; i < boxes.length; i++) if (boxes[i].type === type) n++;
+    return n;
   }
-  function children(box){
-    return box ? listBoxes(box.start + box.header, box.start + box.size) : null;
+
+  /* المستوى الأعلى: ftyp ثم moov ثم mdat بس، بالترتيب ده.
+     أي صندوق تاني (moof/mfra/sidx/uuid/free...) يعني رفض. */
+  var top = listMP4Boxes(bytes, 0, bytes.length);
+  if (!top || top.length !== 3 || top[0].type !== 'ftyp' ||
+      top[1].type !== 'moov' || top[2].type !== 'mdat')
+    return fail('top-level-boxes');
+  var ftyp = top[0], moov = top[1], mdat = top[2];
+  if (mdat.size <= mdat.header) return fail('empty-mdat');
+  if (ftyp.size < 16 || ftyp.size % 4 !== 0) return fail('bad-ftyp');
+  var brands = ['isom', 'iso2', 'avc1', 'mp41', 'mp42'];
+  if (brands.indexOf(typeAt(ftyp.start + 8)) < 0) return fail('brand-' + typeAt(ftyp.start + 8));
+  var hasAvc1Brand = false;
+  for (var bOff = ftyp.start + 16; bOff + 4 <= ftyp.start + ftyp.size; bOff += 4){
+    var brand = typeAt(bOff);
+    if (brands.indexOf(brand) < 0) return fail('compatible-brand-' + brand);
+    if (brand === 'avc1') hasAvc1Brand = true;
   }
-  var top = listBoxes(0, bytes.length);
-  if (!top || !top.length || top[0].type !== 'ftyp') return fail('no-ftyp');
-  var brand = typeAt(top[0].start + 8);
-  if (['isom', 'iso2', 'mp41', 'mp42', 'avc1'].indexOf(brand) < 0) return fail('brand-' + brand);
-  if (findBox(top, 'moof')) return fail('fragmented');
-  for (var bi = 0; bi < top.length; bi++)
-    if (['ftyp','free','mdat','moov'].indexOf(top[bi].type) < 0)
-      return fail('top-box-' + top[bi].type);
-  var moov = findBox(top, 'moov');
-  if (!moov) return fail('no-moov');
-  var mdat = findBox(top, 'mdat');
-  if (!mdat) return fail('no-mdat');
-  if (moov.start > mdat.start) return fail('moov-after-mdat');
-  var moovKids = children(moov);
-  if (!moovKids) return fail('bad-moov');
-  var mvhd = findBox(moovKids, 'mvhd');
-  if (!mvhd) return fail('no-mvhd');
+  if (!hasAvc1Brand) return fail('no-avc1-brand');
+
+  var moovKids = mp4Children(bytes, moov);
+  if (!onlyTypes(moovKids, ['mvhd', 'trak'])) return fail('moov-boxes');
+  if (countType(moovKids, 'mvhd') !== 1 || countType(moovKids, 'trak') !== 2)
+    return fail('moov-tracks');
+  var mvhd = findMP4Box(moovKids, 'mvhd');
   var mvVersion = bytes[mvhd.start + 8];
-  var timescale = mvVersion === 1 ? u32(mvhd.start + 28) : u32(mvhd.start + 20);
-  var duration = mvVersion === 1
+  var mvTimescale = mvVersion === 1 ? u32(mvhd.start + 28) : u32(mvhd.start + 20);
+  var mvDuration = mvVersion === 1
     ? u32(mvhd.start + 32) * 4294967296 + u32(mvhd.start + 36)
     : u32(mvhd.start + 24);
-  if (!timescale || !duration) return fail('no-duration');
-  var hasVideo = false, hasAudio = false;
+  if (!mvTimescale || !mvDuration) return fail('no-duration');
+
+  var hasVideo = false, hasAudio = false, totalSampleBytes = 0;
   for (var t = 0; t < moovKids.length; t++){
     if (moovKids[t].type !== 'trak') continue;
-    var mdia = findBox(children(moovKids[t]), 'mdia');
-    if (!mdia) continue;
-    var mdiaKids = children(mdia);
-    var hdlr = findBox(mdiaKids, 'hdlr');
-    var minf = findBox(mdiaKids, 'minf');
-    if (!hdlr || !minf) continue;
+    var trakKids = mp4Children(bytes, moovKids[t]);
+    if (!onlyTypes(trakKids, ['tkhd', 'edts', 'mdia'])) return fail('trak-boxes');
+    var tkhd = findMP4Box(trakKids, 'tkhd');
+    var mdia = findMP4Box(trakKids, 'mdia');
+    if (!tkhd || !mdia || countType(trakKids, 'tkhd') !== 1 ||
+        countType(trakKids, 'mdia') !== 1) return fail('trak-structure');
+    var edts = findMP4Box(trakKids, 'edts');
+    if (edts && !onlyTypes(mp4Children(bytes, edts), ['elst'])) return fail('edts-boxes');
+    /* tkhd: المسار مفعّل، ومن غير أي دوران (مصفوفة هوية) */
+    if (!(bytes[tkhd.start + 11] & 1)) return fail('track-disabled');
+    var tkVersion = bytes[tkhd.start + 8];
+    var matrixAt = tkhd.start + (tkVersion === 1 ? 60 : 48);
+    var identity = [65536, 0, 0, 0, 65536, 0, 0, 0, 1073741824];
+    if (matrixAt + 36 > tkhd.start + tkhd.size) return fail('bad-tkhd');
+    for (var mi = 0; mi < 9; mi++)
+      if (i32(matrixAt + mi * 4) !== identity[mi]) return fail('track-rotation');
+    var tkWidth = u32(tkhd.start + tkhd.size - 8) / 65536;
+    var tkHeight = u32(tkhd.start + tkhd.size - 4) / 65536;
+
+    var mdiaKids = mp4Children(bytes, mdia);
+    if (!onlyTypes(mdiaKids, ['mdhd', 'hdlr', 'minf']) || mdiaKids.length !== 3)
+      return fail('mdia-boxes');
+    var mdhd = findMP4Box(mdiaKids, 'mdhd');
+    var hdlr = findMP4Box(mdiaKids, 'hdlr');
+    var minf = findMP4Box(mdiaKids, 'minf');
+    var mdVersion = bytes[mdhd.start + 8];
+    var mdTimescale = mdVersion === 1 ? u32(mdhd.start + 28) : u32(mdhd.start + 20);
+    var mdDuration = mdVersion === 1
+      ? u32(mdhd.start + 32) * 4294967296 + u32(mdhd.start + 36)
+      : u32(mdhd.start + 24);
+    if (!mdTimescale || !mdDuration) return fail('track-no-duration');
     var handler = typeAt(hdlr.start + 16);
-    var stbl = findBox(children(minf), 'stbl');
-    var stsd = stbl ? findBox(children(stbl), 'stsd') : null;
-    if (!stsd || stsd.size < 24) continue;
+    if (handler !== 'vide' && handler !== 'soun') return fail('handler-' + handler);
+
+    var minfKids = mp4Children(bytes, minf);
+    if (!onlyTypes(minfKids, ['vmhd', 'smhd', 'dinf', 'stbl']) || minfKids.length !== 3)
+      return fail('minf-boxes');
+    if (!findMP4Box(minfKids, handler === 'vide' ? 'vmhd' : 'smhd')) return fail('minf-header');
+    var dinf = findMP4Box(minfKids, 'dinf');
+    if (!dinf || !onlyTypes(mp4Children(bytes, dinf), ['dref'])) return fail('dinf-boxes');
+    var stbl = findMP4Box(minfKids, 'stbl');
+    if (!stbl) return fail('no-stbl');
+    var stblKids = mp4Children(bytes, stbl);
+    if (!onlyTypes(stblKids, ['stsd', 'stts', 'stss', 'ctts', 'stsc', 'stsz',
+                               'stco', 'co64', 'sgpd', 'sbgp', 'sdtp']))
+      return fail('stbl-boxes');
+    var stsd = findMP4Box(stblKids, 'stsd');
+    var stts = findMP4Box(stblKids, 'stts');
+    var stsc = findMP4Box(stblKids, 'stsc');
+    var stsz = findMP4Box(stblKids, 'stsz');
+    var stco = findMP4Box(stblKids, 'stco') || findMP4Box(stblKids, 'co64');
+    if (!stsd || !stts || !stsc || !stsz || !stco) return fail('stbl-incomplete');
+    if (countType(stblKids, 'stco') + countType(stblKids, 'co64') !== 1)
+      return fail('stbl-offsets');
+
+    /* عدد العينات وتوقيتاتها: صورة 30 إطار ثابت، وصوت AAC كل عينة 1024 */
+    if (stsz.size < 20) return fail('bad-stsz');
+    var sampleSize = u32(stsz.start + 12);
+    var sampleCount = u32(stsz.start + 16);
+    if (!sampleCount) return fail('no-samples');
+    if (sampleSize === 0){
+      if (stsz.size < 20 + sampleCount * 4) return fail('bad-stsz');
+      for (var si = 0; si < sampleCount; si++){
+        var sSize = u32(stsz.start + 20 + si * 4);
+        if (!sSize) return fail('empty-sample');
+        totalSampleBytes += sSize;
+      }
+    } else {
+      totalSampleBytes += sampleSize * sampleCount;
+    }
+    if (stts.size < 16) return fail('bad-stts');
+    var sttsCount = u32(stts.start + 12);
+    if (stts.size < 16 + sttsCount * 8) return fail('bad-stts');
+    var sttsSamples = 0, sttsDuration = 0;
+    for (var ti = 0; ti < sttsCount; ti++){
+      var runCount = u32(stts.start + 16 + ti * 8);
+      var delta = u32(stts.start + 20 + ti * 8);
+      if (!runCount || !delta) return fail('bad-stts');
+      if (handler === 'vide' && Math.abs(mdTimescale / delta - 30) > 0.6)
+        return fail('not-30fps');
+      /* عينات AAC كلها 1024، ما عدا آخر واحدة ممكن تتقص على طول الصوت بالظبط */
+      if (handler === 'soun' && delta !== 1024 &&
+          !(ti === sttsCount - 1 && delta < 1024))
+        return fail('audio-frame-size');
+      sttsSamples += runCount;
+      sttsDuration += runCount * delta;
+    }
+    if (sttsSamples !== sampleCount) return fail('sample-count-mismatch');
+    if (Math.abs(sttsDuration - mdDuration) > mdTimescale * 0.05 + 2)
+      return fail('track-duration-mismatch');
+    /* إزاحات العينات لازم تكون جوه mdat وبتزيد */
+    var chunkCount = u32(stco.start + 12);
+    var chunkEntry = stco.type === 'co64' ? 8 : 4;
+    if (!chunkCount || stco.size < 16 + chunkCount * chunkEntry) return fail('bad-stco');
+    var prevOffset = 0;
+    for (var ci = 0; ci < chunkCount; ci++){
+      var cAt = stco.start + 16 + ci * chunkEntry;
+      var offset = chunkEntry === 8
+        ? u32(cAt) * 4294967296 + u32(cAt + 4)
+        : u32(cAt);
+      if (offset < mdat.start + mdat.header || offset >= bytes.length || offset <= prevOffset)
+        return fail('chunk-offset-outside-mdat');
+      prevOffset = offset;
+    }
+
+    if (stsd.size < 24 || u32(stsd.start + 12) !== 1) return fail('stsd-entries');
     var entryStart = stsd.start + 16;
+    var entrySize = u32(entryStart);
     var entryType = typeAt(entryStart + 4);
+    if (entrySize !== stsd.size - 16) return fail('stsd-entry-size');
+
     if (handler === 'vide'){
+      if (hasVideo) return fail('two-video-tracks');
       if (entryType !== 'avc1') return fail('video-codec-' + entryType);
-      var entrySize = u32(entryStart);
-      var avcC = findBox(listBoxes(entryStart + 86, entryStart + entrySize), 'avcC');
-      if (!avcC) return fail('no-avcc');
-      var profile = bytes[avcC.start + 9], level = bytes[avcC.start + 11];
-      if ([66, 77, 88, 100].indexOf(profile) < 0) return fail('h264-profile-' + profile);
+      var width = u16(entryStart + 32), height = u16(entryStart + 34);
+      if (width < 16 || height < 16 || width % 2 || height % 2 ||
+          width > 1280 || height > 720)
+        return fail('dimensions-' + width + 'x' + height);
+      if (tkWidth !== width || tkHeight !== height) return fail('tkhd-dimensions');
+      var avcKids = listMP4Boxes(bytes, entryStart + 86, entryStart + entrySize);
+      if (!onlyTypes(avcKids, ['avcC', 'colr', 'pasp', 'btrt'])) return fail('avc1-boxes');
+      var avcC = findMP4Box(avcKids, 'avcC');
+      if (!avcC || countType(avcKids, 'avcC') !== 1) return fail('no-avcc');
+      var pasp = findMP4Box(avcKids, 'pasp');
+      if (pasp && u32(pasp.start + 8) !== u32(pasp.start + 12)) return fail('pixel-aspect');
+      var colr = findMP4Box(avcKids, 'colr');
+      if (colr){
+        var colrType = typeAt(colr.start + 8);
+        if (colrType !== 'nclx' && colrType !== 'nclc') return fail('colr-' + colrType);
+        if ([1, 5, 6].indexOf(u16(colr.start + 12)) < 0 ||
+            [1, 5, 6, 13].indexOf(u16(colr.start + 14)) < 0 ||
+            [0, 1, 5, 6].indexOf(u16(colr.start + 16)) < 0)
+          return fail('color-space');
+      }
+      /* avcC: بروفايل High بس، ومستوى 4.0 كحد أقصى */
+      var avcData = avcC.start + 8, avcEnd = avcC.start + avcC.size;
+      if (avcEnd - avcData < 7) return fail('bad-avcc');
+      if (bytes[avcData] !== 1) return fail('avcc-version');
+      var profile = bytes[avcData + 1], level = bytes[avcData + 3];
+      if (profile !== 100) return fail('h264-profile-' + profile);
       if (level > 40) return fail('h264-level-' + level);
-      var vw = dv.getUint16(entryStart + 32), vh = dv.getUint16(entryStart + 34);
-      if (!vw || !vh || vw > 1280 || vh > 720) return fail('dims-' + vw + 'x' + vh);
+      if ((bytes[avcData + 4] & 3) !== 3) return fail('nal-length-size');
+      var numSps = bytes[avcData + 5] & 31;
+      if (!numSps) return fail('no-sps');
+      var spsLen = u16(avcData + 6);
+      var spsStart = avcData + 8;
+      if (spsLen < 4 || spsStart + spsLen > avcEnd) return fail('bad-sps');
+      /* قراءة أول SPS: التأكد إنه High وyuv420p و8-bit فعلًا */
+      var rbsp = [];
+      for (var ri2 = spsStart; ri2 < spsStart + spsLen; ri2++){
+        if (ri2 + 2 < spsStart + spsLen && bytes[ri2] === 0 &&
+            bytes[ri2 + 1] === 0 && bytes[ri2 + 2] === 3){
+          rbsp.push(0, 0); ri2 += 2;
+        } else {
+          rbsp.push(bytes[ri2]);
+        }
+      }
+      if ((rbsp[0] & 31) !== 7) return fail('sps-nal-type');
+      if (rbsp[1] !== 100 || rbsp[3] !== level) return fail('sps-profile-level');
+      var bitPos = 32;
+      function readBit(){
+        if (bitPos >= rbsp.length * 8) throw new Error('sps-eof');
+        var bit = (rbsp[bitPos >> 3] >> (7 - (bitPos & 7))) & 1;
+        bitPos++;
+        return bit;
+      }
+      function readUE(){
+        var zeros = 0;
+        while (readBit() === 0){
+          zeros++;
+          if (zeros > 31) throw new Error('sps-ue');
+        }
+        var value = 1;
+        for (var zi = 0; zi < zeros; zi++) value = (value << 1) | readBit();
+        return value - 1;
+      }
+      try{
+        readUE(); /* seq_parameter_set_id */
+        var chroma = readUE();
+        if (chroma !== 1) return fail('chroma-format-' + chroma);
+        if (readUE() !== 0) return fail('bit-depth-luma');
+        if (readUE() !== 0) return fail('bit-depth-chroma');
+      }catch(e){
+        return fail('sps-parse');
+      }
+      /* بعد SPS لازم يكون فيه PPS */
+      var ppsAt = spsStart + spsLen;
+      for (var spsI = 1; spsI < numSps; spsI++){
+        if (ppsAt + 2 > avcEnd) return fail('bad-avcc');
+        ppsAt += 2 + u16(ppsAt);
+      }
+      if (ppsAt >= avcEnd || !bytes[ppsAt]) return fail('no-pps');
       hasVideo = true;
-    } else if (handler === 'soun'){
+    } else {
+      if (hasAudio) return fail('two-audio-tracks');
       if (entryType !== 'mp4a') return fail('audio-codec-' + entryType);
-      var aEntrySize = u32(entryStart);
-      var esds = findBox(listBoxes(entryStart + 36, entryStart + aEntrySize), 'esds');
-      if (!esds) return fail('no-esds');
+      if (tkWidth !== 0 || tkHeight !== 0) return fail('tkhd-dimensions');
+      var channels = u16(entryStart + 24);
+      var sampleBits = u16(entryStart + 26);
+      var sampleRate = u32(entryStart + 32) / 65536;
+      if (channels !== 2 || sampleBits !== 16 || sampleRate !== SR)
+        return fail('audio-format');
+      var mp4aKids = listMP4Boxes(bytes, entryStart + 36, entryStart + entrySize);
+      if (!onlyTypes(mp4aKids, ['esds', 'btrt', 'chan'])) return fail('mp4a-boxes');
+      var esds = findMP4Box(mp4aKids, 'esds');
+      if (!esds || countType(mp4aKids, 'esds') !== 1) return fail('no-esds');
+      /* esds: لازم AAC (0x40) وAAC-LC تحديدًا */
+      var descPos = esds.start + 12, descEnd = esds.start + esds.size;
+      function readDescriptor(pos){
+        if (pos + 2 > descEnd) return null;
+        var tag = bytes[pos], len = 0, p = pos + 1, guard = 0;
+        while (p < descEnd && guard++ < 4){
+          var lb = bytes[p++];
+          len = (len << 7) | (lb & 127);
+          if (!(lb & 128)) break;
+        }
+        if (p + len > descEnd) return null;
+        return { tag: tag, start: p, end: p + len };
+      }
+      var esDesc = readDescriptor(descPos);
+      if (!esDesc || esDesc.tag !== 3 || esDesc.end - esDesc.start < 3)
+        return fail('bad-esds');
+      var innerPos = esDesc.start + 3;
+      var esFlags = bytes[esDesc.start + 2];
+      if (esFlags & 128) innerPos += 2;
+      if (esFlags & 64) innerPos += 1 + (innerPos < esDesc.end ? bytes[innerPos] : 0);
+      if (esFlags & 32) innerPos += 2;
+      var decConfig = readDescriptor(innerPos);
+      if (!decConfig || decConfig.tag !== 4 || decConfig.end - decConfig.start < 13)
+        return fail('bad-esds-config');
+      if (bytes[decConfig.start] !== 0x40) return fail('audio-object-type-indication');
+      var avgBitrate = u32(decConfig.start + 9);
+      if (avgBitrate < 90000 || avgBitrate > 170000) return fail('audio-bitrate-' + avgBitrate);
+      var decSpecific = readDescriptor(decConfig.start + 13);
+      if (!decSpecific || decSpecific.tag !== 5 || decSpecific.end - decSpecific.start < 2)
+        return fail('bad-esds-specific');
+      var asc0 = bytes[decSpecific.start], asc1 = bytes[decSpecific.start + 1];
+      if ((asc0 >> 3) !== 2) return fail('not-aac-lc');
+      var freqIndex = ((asc0 & 7) << 1) | (asc1 >> 7);
+      var channelConfig = (asc1 >> 3) & 15;
+      if (freqIndex !== 4 || channelConfig !== 2) return fail('aac-config');
       hasAudio = true;
     }
   }
   if (!hasVideo) return fail('no-video-track');
   if (!hasAudio) return fail('no-audio-track');
+  if (totalSampleBytes > mdat.size - mdat.header) return fail('samples-bigger-than-mdat');
   return { ok: true };
 }
 
@@ -1173,39 +1496,43 @@ function parseVideoProbe(log){
   var m = /Video:\s*([a-z0-9_]+)(?:\s*\(([^)]*)\))?[^,]*,\s*([a-z0-9]+)(?:\([^)]*\))?,\s*(\d+)x(\d+)([^\n]*)/.exec(log || '');
   if (!m) return null;
   var fpsMatch = /,\s*([\d.]+)\s*fps/.exec(m[6] || '');
-  var info = {
+  var sarMatch = /SAR\s+(\d+):(\d+)/.exec(m[6] || '');
+  var rotMatch = /rotation of\s*(-?[\d.]+)\s*degrees/.exec(log || '') ||
+                 /rotate\s*:\s*(-?\d+)/.exec(log || '');
+  var width = parseInt(m[4], 10), height = parseInt(m[5], 10);
+  var rotation = rotMatch ? parseFloat(rotMatch[1]) : 0;
+  var sar = sarMatch ? parseInt(sarMatch[1], 10) / Math.max(1, parseInt(sarMatch[2], 10)) : 1;
+  var displayWidth = width * sar, displayHeight = height;
+  if (Math.abs(Math.round(rotation)) % 180 === 90){
+    var swap = displayWidth; displayWidth = displayHeight; displayHeight = swap;
+  }
+  return {
     codec: m[1],
     profile: m[2] || '',
     pixFmt: m[3],
-    width: parseInt(m[4], 10),
-    height: parseInt(m[5], 10),
-    fps: fpsMatch ? parseFloat(fpsMatch[1]) : 0,
-    rotated: /rotation of -?\d+|rotate\s*:\s*-?\d+/.test(log || '')
+    width: width,
+    height: height,
+    displayWidth: displayWidth,
+    displayHeight: displayHeight,
+    rotation: rotation,
+    fps: fpsMatch ? parseFloat(fpsMatch[1]) : 0
   };
-  /* النسخ المباشر آمن بس لو الصورة أصلًا H.264 قياسية يقبلها واتساب */
-  info.compatible =
-    info.codec === 'h264' &&
-    info.pixFmt === 'yuv420p' &&
-    ['', 'Baseline', 'Constrained Baseline', 'Main', 'High'].indexOf(info.profile) >= 0 &&
-    info.width % 2 === 0 && info.height % 2 === 0 &&
-    Math.max(info.width, info.height) <= 1920 &&
-    (!info.fps || info.fps <= 60) &&
-    !info.rotated;
-  return info;
 }
+/* أبعاد النتيجة: جوه 1280x720 دايمًا، من غير تكبير، وبأرقام زوجية */
 function targetDims(w, h){
   var scale = Math.min(1, 1280 / w, 720 / h);
-  return {
-    width: Math.max(2, Math.round(w * scale / 2) * 2),
-    height: Math.max(2, Math.round(h * scale / 2) * 2)
-  };
+  var width = Math.max(2, Math.round(w * scale / 2) * 2);
+  var height = Math.max(2, Math.round(h * scale / 2) * 2);
+  if (width > 1280) width = 1280;
+  if (height > 720) height = 720;
+  return { width: width, height: height };
 }
 
 function makeVideoFFmpeg(file, L, R, run, onStage){
   return ensureFFmpeg(run, onStage, 80, 90).then(function(ff){
     var inName = 'in.' + (extOf(file.name) || 'mp4');
     var durationSec = L.length / SR;
-    var label = 'بنركّب الصوت الجديد على نفس الفيديو…';
+    var label = 'بنحوّل الفيديو لصيغة MP4 قياسية متوافقة مع واتساب…';
     onStage(label, 90);
     ff.onprogress = function(e){
       if (e && typeof e.progress === 'number' && e.progress >= 0)
@@ -1213,40 +1540,42 @@ function makeVideoFFmpeg(file, L, R, run, onStage){
     };
     function cleanup(){
       ff.onprogress = null;
-      ff.unlink(inName); ff.unlink('vocals.wav');
-      ff.unlink('out.mp4');
+      ff.unlink(inName); ff.unlink('vocals.wav'); ff.unlink('out.mp4');
     }
-    function attempt(info){
-      /* دايمًا تحويل كامل، ممنوع نسخ الصورة: النسخ كان بيعدّي أبعاد
-         ومستوى H.264 عاليين وبيانات أصلية واتساب بيرفضها */
-      var outName = 'out.mp4';
-      var args = ['-y', '-fflags', '+bitexact', '-i', inName, '-i', 'vocals.wav',
-        '-map', '0:v:0', '-map', '1:a:0',
-        '-map_metadata', '-1', '-map_chapters', '-1'];
-      label = 'بنحوّل الفيديو لصيغة MP4 قياسية متوافقة مع واتساب…';
-      var dims = info ? targetDims(info.width, info.height) : null;
-      var vf = dims
-        ? 'fps=30,scale=' + dims.width + ':' + dims.height + ':flags=bicubic,setsar=1,format=yuv420p'
-        : 'fps=30,scale=w=min(1280\\,iw):h=min(720\\,ih):force_original_aspect_ratio=decrease:force_divisible_by=2,setsar=1,format=yuv420p';
+    function transcode(info){
+      /* تحويل كامل دايمًا، ممنوع نسخ الصورة مهما كانت مواصفات الأصل */
+      var dims = info ? targetDims(info.displayWidth, info.displayHeight) : null;
+      var vf = 'yadif=mode=send_frame:parity=auto:deint=interlaced,fps=30,' +
+        (dims
+          ? 'scale=' + dims.width + ':' + dims.height + ':flags=lanczos'
+          : 'scale=w=min(1280\\,iw):h=min(720\\,ih):force_original_aspect_ratio=decrease:force_divisible_by=2') +
+        ',setsar=1,format=yuv420p';
       var kbps = dims
-        ? Math.max(600, Math.min(3500, Math.round(dims.width * dims.height * 30 * 0.11 / 1000)))
+        ? Math.max(500, Math.min(2200, Math.round(dims.width * dims.height * 30 * 0.07 / 1000)))
         : 2000;
-      args.push('-vf', vf, '-r', '30', '-fps_mode', 'cfr',
-        '-c:v', 'libx264', '-preset', 'veryfast',
+      var args = ['-y', '-i', inName, '-i', 'vocals.wav',
+        '-map', '0:v:0', '-map', '1:a:0',
+        '-map_metadata', '-1', '-map_chapters', '-1',
+        '-vf', vf, '-r', '30',
+        '-c:v', 'libx264', '-preset', 'superfast',
         '-profile:v', 'high', '-level:v', '4.0', '-pix_fmt', 'yuv420p',
-        '-crf', '23', '-maxrate', kbps + 'k', '-bufsize', (kbps * 2) + 'k',
-        '-g', '60', '-keyint_min', '60', '-sc_threshold', '0', '-bf', '0',
-        '-video_track_timescale', '30000');
-      var timeout = Math.max(180000, Math.min(1200000, durationSec * 3000));
-      onStage(label, 90);
-      args.push('-c:a', 'aac', '-profile:a', 'aac_low',
+        '-crf', '24', '-maxrate', kbps + 'k', '-bufsize', (kbps * 2) + 'k',
+        '-g', '60', '-keyint_min', '60', '-sc_threshold', '0',
+        '-color_primaries', 'bt709', '-color_trc', 'bt709',
+        '-colorspace', 'bt709', '-color_range', 'tv',
+        '-c:a', 'aac', '-profile:a', 'aac_low',
         '-ar', String(SR), '-ac', '2', '-b:a', '128k',
-        '-avoid_negative_ts', 'make_zero', '-shortest',
-        '-movflags', '+faststart', '-brand', 'mp42', outName);
+        '-avoid_negative_ts', 'make_zero',
+        '-movflags', '+faststart+disable_chpl',
+        '-fflags', '+bitexact', '-brand', 'isom',
+        'out.mp4'];
+      var timeout = Math.max(300000, Math.min(1200000, durationSec * 3500));
+      onStage(label, 90);
       return ff.exec(args, timeout).then(function(code){
         if (code !== 0) throw new Error('ffmpeg-transcode');
-        return ff.readFile(outName);
+        return ff.readFile('out.mp4');
       }).then(function(data){
+        data = sanitizeStandardMP4(data);
         var check = validateStandardMP4(data);
         if (!check.ok) throw new Error('mp4-not-standard:' + check.reason);
         return { blob: new Blob([data], { type: 'video/mp4' }), ext: 'mp4' };
@@ -1262,8 +1591,7 @@ function makeVideoFFmpeg(file, L, R, run, onStage){
       return ff.probe(inName).catch(function(){ return ''; });
     }).then(function(log){
       if (run.cancelled) throw new Error('cancelled');
-      var info = parseVideoProbe(log);
-      return attempt(info);
+      return transcode(parseVideoProbe(log));
     }).then(function(res){
       cleanup();
       return res;
@@ -1313,9 +1641,10 @@ function makeVideoWebCodecs(file, L, R, run, onStage){
         var dims = targetDims(vw, vh);
         var w = dims.width, h = dims.height;
         var duration = (video.duration && isFinite(video.duration)) ? video.duration : (L.length / SR);
-        var bitrate = Math.max(800000, Math.min(3500000, Math.round(w * h * 30 * 0.11)));
+        var bitrate = Math.max(500000, Math.min(2200000, Math.round(w * h * 30 * 0.07)));
         var audioConfig = { codec: 'mp4a.40.2', sampleRate: SR, numberOfChannels: 2, bitrate: 128000 };
-        var codecCandidates = ['avc1.640028', 'avc1.64001f', 'avc1.4d4028', 'avc1.42001f'];
+        /* High profile بس، ومستوى 4.0 كحد أقصى — نفس مواصفات الطريقة الأساسية */
+        var codecCandidates = ['avc1.640028', 'avc1.64001f', 'avc1.64001e', 'avc1.640016'];
         function tryVideoConfig(i){
           if (i >= codecCandidates.length) return Promise.reject(new Error('h264-unsupported'));
           var cfg = {
@@ -1380,7 +1709,7 @@ function makeVideoWebCodecs(file, L, R, run, onStage){
           var canvas = document.createElement('canvas');
           canvas.width = w; canvas.height = h;
           var ctx2d = canvas.getContext('2d');
-          var framesEncoded = 0, lastT = -1, lastKeyT = -10, finishing = false;
+          var framesEncoded = 0, nextFrameIndex = 0, finishing = false;
           function finish(){
             if (settled || finishing) return;
             finishing = true;
@@ -1392,7 +1721,7 @@ function makeVideoWebCodecs(file, L, R, run, onStage){
               try{ videoEncoder.close(); }catch(e){}
               try{ audioEncoder.close(); }catch(e){}
               muxer.finalize();
-              var bytes = new Uint8Array(muxer.target.buffer);
+              var bytes = sanitizeStandardMP4(new Uint8Array(muxer.target.buffer));
               var check = validateStandardMP4(bytes);
               if (!check.ok) return fail(new Error('mp4-not-standard:' + check.reason));
               settled = true;
@@ -1403,21 +1732,26 @@ function makeVideoWebCodecs(file, L, R, run, onStage){
           function capture(){
             if (settled || finishing) return;
             var t = video.currentTime;
-            if (!video.ended && (framesEncoded === 0 || t - lastT >= 1 / 30 - 0.005)){
-              if (videoEncoder.encodeQueueSize <= 30){
-                try{
-                  ctx2d.drawImage(video, 0, 0, w, h);
+            /* توقيتات على شبكة 30 إطار ثابتة بالظبط، ولو إطار فات
+               بنكرر الصورة الحالية مكانه عشان المعدل يفضل ثابت
+               والصوت والصورة ميفترقوش */
+            var targetIndex = Math.round(t * 30);
+            if (!video.ended && targetIndex >= nextFrameIndex &&
+                videoEncoder.encodeQueueSize <= 30){
+              try{
+                ctx2d.drawImage(video, 0, 0, w, h);
+                while (nextFrameIndex <= targetIndex &&
+                       videoEncoder.encodeQueueSize <= 60){
                   var frame = new VideoFrame(canvas, {
-                    timestamp: Math.round(t * 1e6), duration: 33333
+                    timestamp: Math.round(nextFrameIndex * 1e6 / 30),
+                    duration: 33333
                   });
-                  var key = framesEncoded === 0 || t - lastKeyT >= 2;
-                  videoEncoder.encode(frame, { keyFrame: key });
+                  videoEncoder.encode(frame, { keyFrame: nextFrameIndex % 60 === 0 });
                   frame.close();
-                  if (key) lastKeyT = t;
-                  lastT = t;
+                  nextFrameIndex++;
                   framesEncoded++;
-                }catch(e){ return fail(e); }
-              }
+                }
+              }catch(e){ return fail(e); }
             }
             onStage('بنركّب الصوت على الفيديو بالطريقة البديلة… ' +
                     fmtClock(t) + ' من ' + fmtClock(duration) +
@@ -1466,7 +1800,7 @@ function makeVideoOut(file, L, R, run, onStage, notify){
     onStage(reason + ' — بنكمل بالطريقة البديلة…', 80);
     return makeVideoWebCodecs(file, L, R, run, onStage).then(function(res){
       res.fallbackNote = reason + '، فالنتيجة دي اتعملت بالطريقة البديلة تلقائيًا. ' +
-                         'الفيديو MP4 قياسي (صورة H.264 وصوت AAC) جاهز للإرسال على واتساب، والصوت من غير موسيقى زي ما طلبت.';
+                         'الفيديو vocals-only.mp4 بصيغة قياسية (H.264 High بحد أقصى 1280×720 و30 إطار، وصوت AAC) جاهز للإرسال على واتساب، والصوت من غير موسيقى زي ما طلبت.';
       return res;
     }).catch(function(e2){
       if ((run && run.cancelled) || (e2 && e2.message === 'cancelled')) throw new Error('cancelled');
@@ -1488,9 +1822,6 @@ function isVideoFile(file){
   if (file.type && file.type.indexOf('video/') === 0) return true;
   if (file.type && file.type.indexOf('audio/') === 0) return false;
   return VIDEO_EXTS.indexOf(extOf(file.name)) >= 0;
-}
-function baseName(name){
-  return (name || 'ملف').replace(/\.[^.]+$/, '') || 'ملف';
 }
 function friendlyError(e, file){
   var msg = (e && e.message) || '';
@@ -1554,8 +1885,19 @@ function runFile(file){
     return encodeAudioOut(vocals.L, vocals.R, run, onStage);
   }).then(function(result){
     if (run.cancelled) throw new Error('cancelled');
+    /* بوابة أخيرة: أي فيديو لازم يعدي الفحص الصارم قبل ما يتعرض
+       للتحميل، ولو فشل بنوقف ومفيش زر تحميل بيظهر */
+    if (result.ext !== 'mp4') return result;
+    return result.blob.arrayBuffer().then(function(buf){
+      var check = validateStandardMP4(new Uint8Array(buf));
+      if (!check.ok) throw new Error('mp4-not-standard:' + check.reason);
+      return result;
+    });
+  }).then(function(result){
+    if (run.cancelled) throw new Error('cancelled');
     setStage('خلصنا!', 100, true);
     resultBlob = result.blob;
+    /* اسم إنجليزي بس، عشان واتساب والتليفون ميتلخبطوش في الاسم */
     resultName = 'vocals-only.' + result.ext;
     if (resultURL) URL.revokeObjectURL(resultURL);
     resultURL = URL.createObjectURL(resultBlob);
@@ -1640,6 +1982,8 @@ $('save-tool-btn').addEventListener('click', function(){
 window.__toolReady = true;
 window.__toolTest = {
   validateStandardMP4: validateStandardMP4,
+  sanitizeStandardMP4: sanitizeStandardMP4,
+  targetDims: targetDims,
   parseVideoProbe: parseVideoProbe,
   makeVideoWebCodecs: makeVideoWebCodecs,
   makeVideoFFmpeg: makeVideoFFmpeg
