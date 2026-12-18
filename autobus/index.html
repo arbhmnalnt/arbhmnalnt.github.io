@@ -2,7 +2,7 @@
 <!--
 AI_CONTEXT — أتوبيس كومبليت (Autobus Kambilet)
 ==============================================
-الحالة الحالية: لعبة ملف واحد HTML تعمل أوفلاين على نفس التليفون (Pass & Play: اللاعبون يتناوبون على نفس الجهاز، والإجابات مخفية بين الأدوار).
+الحالة الحالية: وضعان — (1) نفس التليفون Pass & Play أوفلاين، (2) أونلاين كل واحد من تليفونه عبر PeerJS (المضيف حكم، غرفة بكود 6 حروف + لينك دعوة، حرف ووقت متزامنين، أول مكمل يقفل الجولة). لا حسابات ولا مفاتيح؛ المضيف لازم يفضل فاتح اللعبة.
 الفئات: ولد، بنت، حيوان، نبات، جماد، بلد، أكلة، مهنة. حرف عشوائي كل جولة، مؤقّت، تحقق أن الإجابة تبدأ بالحرف، ونقاط: إجابة صحيحة فريدة = 10، صحيحة مكررة مع لاعب آخر = 5، خاطئة/فارغة = 0.
 
 خطة المستقبل — رفعها على GitHub ولعب جماعي من أكثر من تليفون:
@@ -155,6 +155,18 @@ AI_CONTEXT — أتوبيس كومبليت (Autobus Kambilet)
       </div>
       <button class="btn" id="startBtn" type="button">🎲 يلا نبدأ!</button>
     </div>
+
+    <div class="card">
+      <h2>📲 كل واحد من تليفونه (أونلاين)</h2>
+      <label>اسمك</label>
+      <input type="text" id="mpName" maxlength="20" placeholder="اكتب اسمك">
+      <button class="btn" id="mpCreateBtn" type="button">🏠 اعمل غرفة وادعي صحابك</button>
+      <p class="hint">— أو —</p>
+      <label>كود الغرفة</label>
+      <input type="text" id="mpCode" maxlength="6" placeholder="مثال: K7M2PX" style="text-transform:uppercase;text-align:center;letter-spacing:3px;font-weight:900">
+      <button class="btn secondary" id="mpJoinBtn" type="button">🚪 ادخل الغرفة</button>
+      <p class="hint">المضيف يعمل الغرفة ويبعت الكود أو اللينك لصحابه، وكل واحد يلعب من تليفونه في نفس الوقت. لازم إنترنت، والمضيف يفضل فاتح اللعبة طول الماتش.</p>
+    </div>
     <div class="card rules">
       <h2>📜 القوانين</h2>
       كل جولة بيطلع <b>حرف عشوائي</b>، وكل لاعب يملأ الخانات الثمانية بكلمات تبدأ بنفس الحرف قبل ما الوقت يخلص.<br>
@@ -215,6 +227,38 @@ AI_CONTEXT — أتوبيس كومبليت (Autobus Kambilet)
       <button class="btn" id="againBtn" type="button">🔁 العب تاني بنفس اللاعبين</button>
       <button class="btn secondary" id="newGameBtn" type="button">🏠 لعبة جديدة</button>
     </div>
+  </section>
+
+  <!-- لوبي الأونلاين -->
+  <section id="mpLobbyScreen" class="hidden">
+    <div class="card center">
+      <h2>🚌 غرفة الأصحاب</h2>
+      <p class="hint">كود الغرفة</p>
+      <div id="mpRoomCode" style="font-size:44px;font-weight:900;letter-spacing:6px;color:#c81e5b">------</div>
+      <button class="btn secondary" id="mpShareBtn" type="button">📤 ابعت الدعوة لصحابك</button>
+      <div id="mpPlayers" style="margin-top:14px;text-align:right"></div>
+      <p class="hint" id="mpLobbyHint"></p>
+      <button class="btn hidden" id="mpStartBtn" type="button">🎲 ابدأ اللعبة</button>
+      <button class="btn ghost" id="mpLeaveBtn" type="button">خروج</button>
+    </div>
+  </section>
+
+  <!-- لعب الأونلاين -->
+  <section id="mpGameScreen" class="hidden">
+    <div class="topbar"><span class="pill" id="mpRoundPill"></span><span class="pill" id="mpDonePill"></span></div>
+    <div class="card">
+      <div class="letterHero">
+        <div class="bigLetter" id="mpLetter">؟</div>
+        <div style="font-weight:800;color:#666">كل الإجابات تبدأ بحرف <span id="mpLetterName" style="color:#c81e5b;font-size:19px"></span></div>
+      </div>
+      <div class="timerWrap"><div class="timerBar" id="mpTimerBar"></div></div>
+      <div class="timerText" id="mpTimerText">75</div>
+      <div class="catGrid" id="mpCatGrid"></div>
+      <div class="filled" id="mpFilled"></div>
+      <button class="btn" id="mpDoneBtn" type="button">🚌 أتوبيس كومبليت!</button>
+      <p class="hint">لو خلّصت الخانات الثمانية صح ودست الزر، الجولة تقف على الكل فورًا 😎</p>
+    </div>
+    <div class="scoreStrip" id="mpScores"></div>
   </section>
 </div>
 <button class="muteBtn" id="muteBtn" type="button" title="الصوت">🔊</button>
@@ -382,7 +426,7 @@ function confetti(count){
   }
 }
 function show(screenId){
-  ["setupScreen","passScreen","gameScreen","roundScreen","finalScreen"].forEach(function(id){
+  ["setupScreen","passScreen","gameScreen","roundScreen","finalScreen","mpLobbyScreen","mpGameScreen"].forEach(function(id){
     $(id).classList.toggle("hidden", id !== screenId);
   });
   window.scrollTo(0,0);
@@ -671,6 +715,7 @@ function showRoundResults(){
   SFX.roundEnd();
 }
 $("nextRoundBtn").addEventListener("click", function(){
+  if(window.MP && MP.peer) return; /* الأونلاين له معالج خاص */
   if(state.round >= state.totalRounds) showFinal();
   else nextRound();
 });
@@ -694,6 +739,7 @@ function showFinal(){
   vibrate([80,50,80,50,160]);
 }
 $("againBtn").addEventListener("click", function(){
+  if(window.MP && MP.peer){ if(MP.isHost){ MP._final=false; mpStartGame(); } else toast("المضيف هو اللي يبدأ ماتش جديد 👑"); return; }
   state.players.forEach(function(p){ p.score = 0; });
   state.round = 0;
   state.usedLetters = [];
@@ -701,5 +747,248 @@ $("againBtn").addEventListener("click", function(){
 });
 $("newGameBtn").addEventListener("click", function(){ show("setupScreen"); });
 </script>
+
+<script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+<script>
+"use strict";
+/* ===== أونلاين: كل واحد من تليفونه (PeerJS - المضيف هو الحكم) ===== */
+var MP={peer:null,conns:{},hostConn:null,isHost:false,code:"",myId:"",players:[],round:0,letter:"",used:[],answers:{},submitted:{},endsAt:0,timerId:null,playing:false,offset:0};
+function mpShow(id){ show(id); }
+function mpCodeGen(){var c="ABCDEFGHJKMNPQRSTUVWXYZ23456789",o="";for(var i=0;i<6;i++)o+=c[Math.floor(Math.random()*c.length)];return o;}
+function mpName(){return ($("mpName").value.trim()||"لاعب").slice(0,20);}
+function mpBroadcast(msg){Object.keys(MP.conns).forEach(function(id){try{MP.conns[id].send(msg);}catch(e){}});}
+function mpSend(msg){ if(MP.isHost){ mpHandle(msg, MP.myId); } else if(MP.hostConn){ MP.hostConn.send(msg); } }
+function mpLobbyRender(){
+  $("mpRoomCode").textContent=MP.code;
+  $("mpPlayers").innerHTML=MP.players.map(function(p,i){
+    return '<div class="rankRow"><span class="medal">'+FACES[i%FACES.length]+'</span><span class="nm">'+escapeHtml(p.name)+(p.id===MP.myId?" (أنت)":"")+(i===0?" 👑":"")+'</span><span class="sc">'+p.score+'</span></div>';
+  }).join("");
+  $("mpLobbyHint").textContent=MP.players.length<2?"في انتظار صحابك يدخلوا بالكود…":"عدد اللاعبين: "+MP.players.length+(MP.isHost?" — دوس ابدأ لما الكل يجهز":" — في انتظار المضيف يبدأ…");
+  $("mpStartBtn").classList.toggle("hidden",!(MP.isHost&&MP.players.length>=2));
+}
+function mpSyncLobby(){ var m={t:"lobby",players:MP.players,code:MP.code}; mpBroadcast(m); mpLobbyRender(); }
+function mpCreate(){
+  if(typeof Peer==="undefined"){toast("محتاج إنترنت عشان الأونلاين 📶");return;}
+  MP.isHost=true; MP.code=mpCodeGen(); MP.myId="host";
+  MP.players=[{id:"host",name:mpName(),score:0}];
+  toast("بنجهز الغرفة…");
+  MP.peer=new Peer("autobus-ahmed-"+MP.code.toLowerCase());
+  MP.peer.on("open",function(){ mpShow("mpLobbyScreen"); mpLobbyRender(); toast("الغرفة جاهزة! ابعت الكود لصحابك 🎉"); });
+  MP.peer.on("connection",function(conn){
+    conn.on("data",function(msg){ mpHandle(msg, conn.peer); });
+    conn.on("close",function(){
+      delete MP.conns[conn.peer];
+      if(!MP.playing){ MP.players=MP.players.filter(function(p){return p.id!==conn.peer;}); mpSyncLobby(); }
+    });
+    MP.conns[conn.peer]=conn;
+  });
+  MP.peer.on("error",function(e){
+    if(e.type==="unavailable-id"){ MP.code=mpCodeGen(); MP.peer.destroy(); mpCreate(); }
+    else toast("حصلت مشكلة في الاتصال، جرب تاني");
+  });
+}
+function mpJoin(){
+  if(typeof Peer==="undefined"){toast("محتاج إنترنت عشان الأونلاين 📶");return;}
+  var code=$("mpCode").value.trim().toUpperCase().replace(/[^A-Z0-9]/g,"");
+  if(code.length!==6){toast("الكود لازم 6 حروف/أرقام");return;}
+  MP.isHost=false; MP.code=code; toast("بندخلك الغرفة…");
+  MP.peer=new Peer();
+  MP.peer.on("open",function(id){
+    MP.myId=id;
+    var conn=MP.peer.connect("autobus-ahmed-"+code.toLowerCase(),{reliable:true});
+    MP.hostConn=conn;
+    var opened=false;
+    conn.on("open",function(){ opened=true; conn.send({t:"join",name:mpName()}); });
+    conn.on("data",function(msg){ mpClientHandle(msg); });
+    conn.on("close",function(){ toast("الاتصال بالمضيف اتقطع 😢"); });
+    setTimeout(function(){ if(!opened) toast("مش لاقي الغرفة دي، اتأكد من الكود وإن المضيف فاتح اللعبة"); },8000);
+  });
+  MP.peer.on("error",function(){ toast("مش لاقي الغرفة دي، اتأكد من الكود"); });
+}
+/* المضيف يستقبل */
+function mpHandle(msg, fromId){
+  if(msg.t==="join"){
+    if(MP.playing){ try{MP.conns[fromId].send({t:"reject",why:"اللعبة بدأت خلاص، استنى الماتش اللي بعده"});}catch(e){} return; }
+    if(MP.players.length>=8){ try{MP.conns[fromId].send({t:"reject",why:"الغرفة كملت (8 لاعبين)"});}catch(e){} return; }
+    if(!MP.players.some(function(p){return p.id===fromId;}))
+      MP.players.push({id:fromId,name:String(msg.name||"لاعب").slice(0,20),score:0});
+    mpSyncLobby(); SFX.pop();
+  }
+  else if(msg.t==="answers"){ MP.answers[fromId]=msg.answers||{}; MP.submitted[fromId]=true; mpCheckEnd(); mpDoneSync(); }
+  else if(msg.t==="complete"){ /* أول واحد يكمّل يقفل الجولة على الكل */
+    if(!MP.playing) return;
+    MP.answers[fromId]=msg.answers||{}; MP.submitted[fromId]=true;
+    mpBroadcast({t:"collect",by:MP.players.filter(function(p){return p.id===fromId;})[0]});
+    mpCollectMine(); setTimeout(mpFinishRound,1200);
+  }
+}
+function mpDoneSync(){
+  var n=Object.keys(MP.submitted).length;
+  var m={t:"doneCount",n:n,total:MP.players.length}; mpBroadcast(m);
+  $("mpDonePill").textContent="خلّصوا: "+n+" من "+MP.players.length;
+}
+function mpCheckEnd(){
+  if(MP.playing && Object.keys(MP.submitted).length>=MP.players.length) mpFinishRound();
+}
+function mpStartGame(){
+  MP.players.forEach(function(p){p.score=0;}); MP.round=0; MP.used=[];
+  mpNextRound();
+}
+function mpNextRound(){
+  MP.round++;
+  var pool=LETTERS.filter(function(l){return MP.used.indexOf(l)===-1;});
+  if(!pool.length){MP.used=[];pool=LETTERS.slice();}
+  MP.letter=pool[Math.floor(Math.random()*pool.length)]; MP.used.push(MP.letter);
+  MP.answers={}; MP.submitted={}; MP.playing=true;
+  var dur=state.timerSeconds;
+  MP.endsAt=Date.now()+dur*1000;
+  var m={t:"round",round:MP.round,total:state.totalRounds,letter:MP.letter,dur:dur,endsAt:MP.endsAt,players:MP.players};
+  mpBroadcast(m); mpClientHandle(m);
+  setTimeout(function(){ if(MP.playing) { mpBroadcast({t:"collect"}); mpCollectMine(); setTimeout(mpFinishRound,1500);} }, dur*1000+300);
+}
+function mpCollectMine(){
+  if(MP.submitted[MP.myId]) return;
+  var ans={};
+  $("mpCatGrid").querySelectorAll("input").forEach(function(inp){ ans[inp.getAttribute("data-key")]=inp.value.trim(); });
+  MP.answers[MP.myId]=ans; MP.submitted[MP.myId]=true;
+}
+function mpFinishRound(){
+  if(!MP.playing) return; MP.playing=false;
+  /* نقاط بنفس منطق اللعبة */
+  var points={}; MP.players.forEach(function(p){points[p.id]={};});
+  CATEGORIES.forEach(function(cat){
+    var counts={};
+    MP.players.forEach(function(p){
+      var text=(MP.answers[p.id]||{})[cat.key]||"";
+      if(isValidAnswer(text,MP.letter)){ var k=normalizeWord(text); counts[k]=(counts[k]||0)+1; }
+    });
+    MP.players.forEach(function(p){
+      var text=(MP.answers[p.id]||{})[cat.key]||"";
+      points[p.id][cat.key]=!isValidAnswer(text,MP.letter)?0:(counts[normalizeWord(text)]>1?5:10);
+    });
+  });
+  var totals={};
+  MP.players.forEach(function(p){ var s=0; CATEGORIES.forEach(function(c){s+=points[p.id][c.key];}); totals[p.id]=s; p.score+=s; });
+  var m={t:"results",round:MP.round,total:state.totalRounds,letter:MP.letter,players:MP.players,answers:MP.answers,points:points,totals:totals,final:MP.round>=state.totalRounds};
+  mpBroadcast(m); mpClientHandle(m);
+}
+/* الكل يستقبل (مضيف وضيوف) */
+function mpClientHandle(msg){
+  if(msg.t==="reject"){ toast(msg.why); }
+  else if(msg.t==="lobby"){ MP.players=msg.players; MP.code=msg.code; mpShow("mpLobbyScreen"); mpLobbyRender(); }
+  else if(msg.t==="round"){
+    MP.round=msg.round; MP.letter=msg.letter; MP.players=msg.players; MP.playing=true;
+    MP.offset=msg.endsAt-(Date.now()+msg.dur*1000);
+    $("mpRoundPill").textContent="الجولة "+msg.round+" من "+msg.total;
+    $("mpDonePill").textContent="خلّصوا: 0 من "+MP.players.length;
+    $("mpLetter").textContent=msg.letter; $("mpLetterName").textContent="«"+msg.letter+"»";
+    var grid=$("mpCatGrid"); grid.innerHTML="";
+    CATEGORIES.forEach(function(cat){
+      var div=document.createElement("div"); div.className="cat";
+      div.innerHTML='<label><span class="ico">'+cat.icon+'</span>'+cat.name+'</label><input type="text" data-key="'+cat.key+'" maxlength="30" autocomplete="off" placeholder="'+cat.name+' بحرف '+msg.letter+'…">';
+      var inp=div.querySelector("input");
+      inp.addEventListener("input",function(){
+        var v=inp.value.trim(); inp.classList.remove("ok","bad");
+        if(v) inp.classList.add(isValidAnswer(v,MP.letter)?"ok":"bad");
+        var valid=0; grid.querySelectorAll("input").forEach(function(x){ if(isValidAnswer(x.value,MP.letter)) valid++; });
+        $("mpFilled").textContent="صح: "+valid+" من "+CATEGORIES.length+(valid===CATEGORIES.length?" — دوس أتوبيس كومبليت واقفلها عليهم 🚌🎉":"");
+      });
+      grid.appendChild(div);
+    });
+    $("mpFilled").textContent="";
+    $("mpScores").innerHTML=MP.players.map(function(p,i){return '<span class="scoreChip">'+FACES[i%FACES.length]+" "+escapeHtml(p.name)+": <b>"+p.score+"</b></span>";}).join("");
+    $("mpDoneBtn").disabled=false;
+    mpShow("mpGameScreen"); SFX.horn(); vibrate(60);
+    clearInterval(MP.timerId);
+    var dur=msg.dur;
+    MP.timerId=setInterval(function(){
+      var left=Math.max(0,(msg.endsAt-MP.offset-Date.now())/1000);
+      var bar=$("mpTimerBar"),txt=$("mpTimerText");
+      bar.style.width=(left/dur*100)+"%";
+      bar.classList.toggle("low",left<=10); txt.classList.toggle("low",left<=10);
+      var s=Math.ceil(left);
+      txt.textContent="⏱️ "+Math.floor(s/60)+":"+String(s%60).padStart(2,"0");
+      if(left<=10&&left>0&&Math.ceil(left)!==MP._lw){MP._lw=Math.ceil(left);SFX.tick();}
+      if(left<=0) clearInterval(MP.timerId);
+    },200);
+  }
+  else if(msg.t==="doneCount"){ $("mpDonePill").textContent="خلّصوا: "+msg.n+" من "+msg.total; }
+  else if(msg.t==="collect"){
+    if(msg.by&&msg.by.id!==MP.myId) toast("🚌 "+msg.by.name+" قال أتوبيس كومبليت!");
+    if(!MP.isHost){
+      var ans={};
+      $("mpCatGrid").querySelectorAll("input").forEach(function(inp){ ans[inp.getAttribute("data-key")]=inp.value.trim(); });
+      mpSend({t:"answers",answers:ans});
+    }
+    $("mpDoneBtn").disabled=true;
+  }
+  else if(msg.t==="results"){
+    clearInterval(MP.timerId); MP.playing=false; MP.players=msg.players;
+    state.players=msg.players.map(function(p,i){return {name:p.name,score:p.score,color:COLORS[i%COLORS.length],face:FACES[i%FACES.length]};});
+    state.round=msg.round; state.totalRounds=msg.total; state.letter=msg.letter;
+    state.answers=msg.players.map(function(p){return msg.answers[p.id]||{};});
+    /* عرض النتائج بنفس شاشة الجولة بدون إعادة جمع النقاط */
+    var pointsArr=msg.players.map(function(p){return msg.points[p.id];});
+    $("roundPill").textContent="الجولة "+msg.round+" من "+msg.total;
+    $("roundLetterPill").textContent="الحرف: "+msg.letter;
+    $("roundTitle").textContent="نتيجة الجولة "+msg.round+" 🎯";
+    var html="<tr><th></th>"+state.players.map(function(p){return "<th>"+p.face+"<br>"+escapeHtml(p.name)+"</th>";}).join("")+"</tr>";
+    CATEGORIES.forEach(function(cat){
+      html+='<tr><td class="catName">'+cat.icon+" "+cat.name+"</td>";
+      state.players.forEach(function(p,i){
+        var text=(state.answers[i][cat.key]||"").trim(), pts=pointsArr[i][cat.key];
+        html+="<td>"+(text?'<span class="ansWord'+(pts===0?" wrong":"")+'">'+escapeHtml(text)+"</span>":'<span style="color:#bbb">— فاضية —</span>')+'<br><span class="pts p'+pts+'">'+pts+"</span></td>";
+      });
+      html+="</tr>";
+    });
+    html+='<tr><td class="catName">مجموع الجولة</td>'+msg.players.map(function(p){return '<td><b style="color:#7b2d8b;font-size:17px">'+msg.totals[p.id]+"</b></td>";}).join("")+"</tr>";
+    $("roundTable").innerHTML=html;
+    $("roundScores").innerHTML=scoreStripHtml();
+    var btn=$("nextRoundBtn");
+    btn.textContent=msg.final?"🏆 شوف النتيجة النهائية":(MP.isHost?"الجولة اللي بعدها ➡️":"في انتظار المضيف…");
+    btn.disabled=!MP.isHost;
+    mpShow("roundScreen"); SFX.roundEnd();
+    if(Math.max.apply(null,msg.players.map(function(p){return msg.totals[p.id];}))>=60) confetti(60);
+    MP._final=msg.final;
+  }
+}
+$("mpCreateBtn").addEventListener("click",mpCreate);
+$("mpJoinBtn").addEventListener("click",mpJoin);
+$("mpStartBtn").addEventListener("click",function(){ if(MP.isHost) mpStartGame(); });
+$("mpLeaveBtn").addEventListener("click",function(){ location.href=location.pathname; });
+$("mpShareBtn").addEventListener("click",function(){
+  var url=location.origin+location.pathname+"?room="+MP.code;
+  var text="🚌 يلا نلعب أتوبيس كومبليت! ادخل بالكود "+MP.code+" من هنا: "+url;
+  if(navigator.share){ navigator.share({title:"أتوبيس كومبليت",text:text,url:url}).catch(function(){}); }
+  else if(navigator.clipboard){ navigator.clipboard.writeText(text).then(function(){toast("اتنسخت الدعوة، ابعتها واتساب 📋");}); }
+  else prompt("انسخ الدعوة:",text);
+});
+$("mpDoneBtn").addEventListener("click",function(){
+  var ans={},valid=0;
+  $("mpCatGrid").querySelectorAll("input").forEach(function(inp){
+    ans[inp.getAttribute("data-key")]=inp.value.trim();
+    if(isValidAnswer(inp.value,MP.letter)) valid++;
+  });
+  if(valid===CATEGORIES.length){
+    SFX.fanfare(); vibrate([70,40,70]);
+    $("mpDoneBtn").disabled=true;
+    mpSend({t:"complete",answers:ans});
+    toast("🚌 أتوبيس كومبليت! قفلتها على الكل");
+  }else{
+    if(!confirm("لسه ما كمّلتش الخانات الصح ("+valid+" من 8). تسلّم إجاباتك كده وتستنى الباقيين؟")) return;
+    $("mpDoneBtn").disabled=true;
+    mpSend({t:"answers",answers:ans});
+    toast("اتسلمت إجاباتك ✅ في انتظار الباقيين…");
+  }
+});
+/* زر الجولة التالية في الأونلاين للمضيف فقط */
+var _origNext=$("nextRoundBtn").onclick;
+$("nextRoundBtn").addEventListener("click",function(){
+  if(MP.peer){ if(MP._final){ showFinal(); } else if(MP.isHost){ mpNextRound(); } }
+});
+/* دخول مباشر من لينك الدعوة */
+(function(){ var r=new URLSearchParams(location.search).get("room"); if(r){ $("mpCode").value=r.toUpperCase(); toast("اكتب اسمك ودوس «ادخل الغرفة» 🚪"); } })();
+</script>
+
 </body>
 </html>
