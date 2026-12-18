@@ -4,7 +4,10 @@
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
 <meta name="color-scheme" content="light dark" />
-<link rel="icon" href="data:," />
+<link rel="icon" href="icon.svg" type="image/svg+xml" />
+<link rel="manifest" href="manifest.webmanifest" />
+<meta name="theme-color" content="#0b7a66" />
+<meta name="mobile-web-app-capable" content="yes" />
 <title>فيديو من غير موسيقى — الصوت بس</title>
 <style>
   :root{
@@ -102,6 +105,9 @@
       <li><span class="n">2</span>استنى شوية</li>
       <li><span class="n">3</span>نزّل النتيجة</li>
     </ol>
+    <div class="stack" style="margin-top:14px">
+      <button type="button" class="btn-ghost hidden" id="install-btn">ثبّت الأداة عشان تظهر في «مشاركة»</button>
+    </div>
     <div class="notes">
       <h2>قبل ما تبدأ</h2>
       <ul>
@@ -109,6 +115,7 @@
         <li>خلي الصفحة مفتوحة ومتقفلش الشاشة لحد ما تخلص. المعالجة ممكن تاخد وقت قريب من طول الملف نفسه على بعض التليفونات.</li>
         <li>الملف بيتمعالج على جهازك نفسه ومبيترفعش على أي سيرفر.</li>
         <li>لو دخلت فيديو هتاخد فيديو، ولو دخلت أغنية هتاخد ملف صوت.</li>
+        <li>عشان الأداة تظهر في «مشاركة»: ثبّتها من Chrome (القائمة ⋮ ← تثبيت التطبيق / إضافة إلى الشاشة الرئيسية)، وبعدين من المعرض أو مدير الملفات أو واتساب دوس مشاركة على الفيديو أو الأغنية واختار «الصوت بس». ملحوظة: مشاركة منشور من فيسبوك أو يوتيوب بتبعت رابط مش الملف نفسه، فالأداة مش هتقدر تنزّله؛ نزّل الملف الأول وشاركه كملف.</li>
         <li>نتيجة الفيديو اسمها <b dir="ltr">vocals-only.mp4</b>، وبتتعمل دايمًا بتحويل كامل (مش نسخ للصورة) لصيغة <b>MP4 قياسية</b>: صورة H.264 High بحد أقصى 1280×720 و30 إطار في الثانية، وصوت AAC، ومن غير أي بيانات وصفية. الأداة بتفحص بنية الملف فحص صارم قبل التحميل، ولو الفحص فشل مش هتعرض الفيديو للتحميل أصلًا.</li>
         <li>بعد الفصل فيه مرحلة تنضيف إضافية بتقلل بقايا الموسيقى والصدى على قد ما تقدر من غير ما تبوّظ صوت المغني، وبتشتغل لوحدها من غير أي خطوة منك.</li>
         <li>لو تنزيل أداة الفيديو اتأخر أو فشل على جهازك، الأداة مش هتقف: هتكمل لوحدها بالطريقة البديلة وتطلع نفس الـ MP4 القياسي المتوافق مع واتساب، وهتظهر لك رسالة توضح ده. الطريقة البديلة بتاخد وقت قريب من طول الفيديو نفسه.</li>
@@ -1980,6 +1987,46 @@ $('save-tool-btn').addEventListener('click', function(){
   setTimeout(function(){ URL.revokeObjectURL(a.href); }, 4000);
 });
 window.__toolReady = true;
+
+/* ================= تثبيت الأداة واستقبال المشاركة ================= */
+var deferredInstall = null;
+window.addEventListener('beforeinstallprompt', function(e){
+  e.preventDefault();
+  deferredInstall = e;
+  $('install-btn').classList.remove('hidden');
+});
+$('install-btn').addEventListener('click', function(){
+  if (!deferredInstall) return;
+  deferredInstall.prompt();
+  deferredInstall.userChoice.then(function(){ deferredInstall = null; $('install-btn').classList.add('hidden'); });
+});
+if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)){
+  navigator.serviceWorker.register('sw.js').catch(function(){ /* الأداة تشتغل عادي من غير تثبيت */ });
+}
+(function handleShared(){
+  var q = new URLSearchParams(location.search);
+  if (!q.has('shared')) return;
+  var kind = q.get('shared');
+  history.replaceState(null, '', location.pathname);
+  if (kind === 'link'){
+    $('error-text').textContent = 'وصلنا رابط مش ملف. فيسبوك ويوتيوب بيشاركوا رابط المنشور مش الفيديو نفسه، والأداة ما بتنزّلش من الروابط. نزّل الفيديو أو الأغنية على التليفون الأول، وبعدين شاركه كملف من المعرض أو مدير الملفات واختار «الصوت بس»، أو اختاره من هنا على طول.';
+    showState('error');
+    return;
+  }
+  if (!('caches' in window)) return;
+  caches.open('vocals-shared-v1').then(function(cache){
+    return cache.match('shared-media').then(function(res){
+      if (!res) return null;
+      return res.blob().then(function(blob){
+        var name = 'shared-media';
+        try { name = decodeURIComponent(res.headers.get('x-file-name') || name); } catch(e){}
+        return cache.delete('shared-media').then(function(){
+          runFile(new File([blob], name, { type: blob.type || res.headers.get('content-type') || '' }));
+        });
+      });
+    });
+  }).catch(function(){ /* لو الاستقبال فشل، الصفحة تفضل جاهزة للاختيار اليدوي */ });
+})();
 window.__toolTest = {
   validateStandardMP4: validateStandardMP4,
   sanitizeStandardMP4: sanitizeStandardMP4,
