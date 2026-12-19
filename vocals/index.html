@@ -176,18 +176,19 @@
 var PRISTINE_HTML = '<!doctype html>\n' + document.documentElement.outerHTML;
 
 /* ================= ثوابت ================= */
-var ORT_BASE = 'https://cdn.jsdelivr.net/npm/onnxruntime-web@1.22.0/dist/';
-var MODEL_VOCALS = 'https://huggingface.co/csukuangfj/sherpa-onnx-spleeter-2stems-fp16/resolve/main/vocals.fp16.onnx';
-var MODEL_ACCOMP = 'https://huggingface.co/csukuangfj/sherpa-onnx-spleeter-2stems-fp16/resolve/main/accompaniment.fp16.onnx';
-var FFMPEG_CORE_BASE = 'https://cdn.jsdelivr.net/npm/@ffmpeg/core@0.12.10/dist/umd/';
+var ORT_BASES = ['https://cdn.jsdelivr.net/npm/onnxruntime-web@1.22.0/dist/', 'https://unpkg.com/onnxruntime-web@1.22.0/dist/'];
+var ORT_BASE = ORT_BASES[0];
+var MODEL_VOCALS = ['https://huggingface.co/csukuangfj/sherpa-onnx-spleeter-2stems-fp16/resolve/main/vocals.fp16.onnx', 'https://hf-mirror.com/csukuangfj/sherpa-onnx-spleeter-2stems-fp16/resolve/main/vocals.fp16.onnx'];
+var MODEL_ACCOMP = ['https://huggingface.co/csukuangfj/sherpa-onnx-spleeter-2stems-fp16/resolve/main/accompaniment.fp16.onnx', 'https://hf-mirror.com/csukuangfj/sherpa-onnx-spleeter-2stems-fp16/resolve/main/accompaniment.fp16.onnx'];
+var FFMPEG_CORE_BASES = ['https://cdn.jsdelivr.net/npm/@ffmpeg/core@0.12.10/dist/umd/', 'https://unpkg.com/@ffmpeg/core@0.12.10/dist/umd/'];
 /* الحجم الحقيقي بعد فك الضغط (السيرفر بيعلن الحجم المضغوط بس، فمنعتمدش عليه في النسبة) */
 var FFMPEG_WASM_BYTES = 32232419;
 /* أقصى وقت نستنى فيه أداة الفيديو (تنزيل + فتح) قبل ما نكمل بالطريقة البديلة */
 var FFMPEG_TIMEOUT_MS = 60000;
 /* لو التنزيل وقف ومفيش بيانات وصلت للمدة دي نعتبره متعطل */
-var DOWNLOAD_STALL_MS = 25000;
-var LAME_JS = 'https://cdn.jsdelivr.net/npm/lamejs@1.2.1/lame.min.js';
-var MP4MUXER_JS = 'https://cdn.jsdelivr.net/npm/mp4-muxer@5.2.2/build/mp4-muxer.min.js';
+var DOWNLOAD_STALL_MS = 90000;
+var LAME_JS = ['https://cdn.jsdelivr.net/npm/lamejs@1.2.1/lame.min.js', 'https://unpkg.com/lamejs@1.2.1/lame.min.js'];
+var MP4MUXER_JS = ['https://cdn.jsdelivr.net/npm/mp4-muxer@5.2.2/build/mp4-muxer.min.js', 'https://unpkg.com/mp4-muxer@5.2.2/build/mp4-muxer.min.js'];
 var SR = 44100;
 var MAX_SECONDS = 12 * 60;
 
@@ -261,18 +262,26 @@ document.addEventListener('visibilitychange', function(){
 /* ================= تحميل مكتبات وملفات مع كاش ================= */
 var scriptCache = {};
 function loadScript(src){
-  if (scriptCache[src]) return scriptCache[src];
-  scriptCache[src] = withTimeout(new Promise(function(resolve, reject){
-    var s = document.createElement('script');
-    s.src = src; s.async = true;
-    s.onload = resolve;
-    s.onerror = function(){ reject(new Error('script-load')); };
-    document.head.appendChild(s);
-  }), 30000, 'script-load-timeout').catch(function(e){
-    delete scriptCache[src];
+  var urls = Array.isArray(src) ? src : [src];
+  var key = urls.join('|');
+  if (scriptCache[key]) return scriptCache[key];
+  function attempt(i){
+    if (i >= urls.length) return Promise.reject(new Error('script-load'));
+    return withTimeout(new Promise(function(resolve, reject){
+      var s = document.createElement('script');
+      s.src = urls[i]; s.async = true;
+      s.onload = function(){ resolve(urls[i]); };
+      s.onerror = function(){ reject(new Error('script-load')); };
+      document.head.appendChild(s);
+    }), 90000, 'script-load-timeout').catch(function(e){
+      return new Promise(function(r){ setTimeout(r, 1500); }).then(function(){ return attempt(i + 1); });
+    });
+  }
+  scriptCache[key] = attempt(0).catch(function(e){
+    delete scriptCache[key];
     throw e;
   });
-  return scriptCache[src];
+  return scriptCache[key];
 }
 
 /* تخزين ملفات التشغيل الكبيرة عشان متتنزّلش كل مرة */
@@ -306,6 +315,8 @@ function idbPut(key, buf){
 
 function fetchCached(url, onProgress, opts){
   opts = opts || {};
+  var urls = Array.isArray(url) ? url : [url];
+  url = urls[0];
   var cacheName = 'no-music-tool-v1';
   /* قراءة الكاش لو علّقت (بيحصل على بعض التليفونات لما الملف مفتوح من مدير الملفات)
      منستناهاش: نعتبرها مش موجودة وننزّل على طول */
@@ -330,7 +341,7 @@ function fetchCached(url, onProgress, opts){
       }).catch(function(){});
     }catch(e){}
   }
-  function download(){
+  function downloadFrom(downloadUrl){
     var controller = null;
     try{ controller = new AbortController(); }catch(e){}
     var stalled = false, stallTimer = null;
@@ -351,7 +362,7 @@ function fetchCached(url, onProgress, opts){
     }
     armStallTimer();
     var fetchOpts = controller ? { signal: controller.signal } : {};
-    return fetch(url, fetchOpts).then(function(res){
+    return fetch(downloadUrl, fetchOpts).then(function(res){
       if (!res.ok) throw new Error('download-' + res.status);
       /* Content-Length بيكون الحجم المضغوط، والبيانات اللي بنستلمها مفكوكة الضغط
          وأكبر منه بكتير — لو عدّيناه منثقش فيه عشان النسبة متطلعش 100% غلط */
@@ -396,11 +407,22 @@ function fetchCached(url, onProgress, opts){
       throw e;
     });
   }
+  function downloadWithRetries(){
+    var sequence = urls.concat(urls); /* جولتين: كل مرآة مرتين قبل الاستسلام */
+    function attempt(i){
+      return downloadFrom(sequence[i]).catch(function(e){
+        if ((opts.signal && opts.signal.aborted) || i + 1 >= sequence.length) throw e;
+        return new Promise(function(r){ setTimeout(r, 2000 * (i + 1)); })
+          .then(function(){ return attempt(i + 1); });
+      });
+    }
+    return attempt(0);
+  }
   return fromCache().then(function(hit){
     if (hit && hit.byteLength > 0){ if (onProgress) onProgress(hit.byteLength, hit.byteLength); return new Uint8Array(hit); }
     return quick(idbGet(url)).then(function(hit2){
       if (hit2 && hit2.byteLength > 0){ if (onProgress) onProgress(hit2.byteLength, hit2.byteLength); return new Uint8Array(hit2); }
-      return download();
+      return downloadWithRetries();
     });
   });
 }
@@ -445,7 +467,8 @@ var ortSessions = null;
 function ensureSessions(run, onStage){
   if (ortSessions) return Promise.resolve(ortSessions);
   onStage('بنجهّز أداة فصل الصوت…', 2);
-  return loadScript(ORT_BASE + 'ort.webgpu.min.js').then(function(){
+  return loadScript(ORT_BASES.map(function(b){ return b + 'ort.webgpu.min.js'; })).then(function(loadedUrl){
+    if (loadedUrl) ORT_BASE = loadedUrl.replace('ort.webgpu.min.js', '');
     ort.env.wasm.wasmPaths = ORT_BASE;
     ort.env.wasm.numThreads = 1;
     ort.env.wasm.proxy = false;
@@ -915,8 +938,8 @@ function ensureFFmpeg(run, onStage, fromPct, toPct){
   var ff = null;
   var startedAt = Date.now();
   var attempt = Promise.all([
-    fetchCached(FFMPEG_CORE_BASE + 'ffmpeg-core.js', null, { signal: aborter && aborter.signal }),
-    fetchCached(FFMPEG_CORE_BASE + 'ffmpeg-core.wasm', function(loaded){
+    fetchCached(FFMPEG_CORE_BASES.map(function(b){ return b + 'ffmpeg-core.js'; }), null, { signal: aborter && aborter.signal }),
+    fetchCached(FFMPEG_CORE_BASES.map(function(b){ return b + 'ffmpeg-core.wasm'; }), function(loaded){
       var frac = Math.max(0, Math.min(1, loaded / FFMPEG_WASM_BYTES));
       onStage('بننزّل أداة الفيديو (مرة واحدة بس)… ' + fmtMB(Math.min(loaded, FFMPEG_WASM_BYTES)) +
               ' من حوالي ' + fmtMB(FFMPEG_WASM_BYTES) + ' ميجا. لو اتأخرت هنكمل بالطريقة البديلة لوحدنا.',
@@ -1843,7 +1866,7 @@ function friendlyError(e, file){
   if (/download|script-load|Failed to fetch|NetworkError|load/i.test(msg) && !navigator.onLine)
     return 'الأداة محتاجة إنترنت أول مرة عشان تنزّل ملفات تشغيلها. وصّل النت وجرّب تاني.';
   if (/download|script-load|Failed to fetch|NetworkError/i.test(msg))
-    return 'حصلت مشكلة في تنزيل ملفات تشغيل الأداة. اتأكد من النت وجرّب تاني.';
+    return 'حصلت مشكلة في تنزيل ملفات تشغيل الأداة (حوالي ٤٠ ميجا أول مرة بس) رغم إعادة المحاولة من أكثر من مصدر. جرّب على واي فاي أو نت أقوى، وبعد ما تنزل مرة هتتخزن على جهازك.';
   if (/ffmpeg-extract|EncodingError|decode/i.test(msg))
     return 'مش قادر أقرأ الملف ده. جرّب ملف MP4 أو MP3 أو M4A.';
   if (/memory|allocation|out of/i.test(msg))
